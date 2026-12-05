@@ -181,37 +181,7 @@ on('/do/:kind/:arg', (kind, arg) => {
     case 'day-vocab': return day('vocabTest', '단어 테스트', Plan.vocabTestSets(n), `#/do/day-listen/${n}`);
     case 'day-listen': return day('listen', '듣기 훈련', Plan.listenSets(n), `#/grammar/${Plan.info(n).grammar.id}?day=${n}`);
     case 'day-practice': return day('practice', '실전 문제', Plan.practiceSets(n), n < Plan.DAYS ? `#/day/${n + 1}` : '#/stats');
-    case 'p5': {
-      if (arg === 'all') return Quiz.start({ title: 'Part 5 · 전체 랜덤 15문제', sets: U.sample(P5.all, 15).map(q => ({ questions: [P5.clone(q)] })), backHref: '#/part5' });
-      if (arg === 'vocab') {
-        const pool = Vocab.learnedWords().filter(w => w.blank);
-        const src = pool.length >= 10 ? pool : Vocab.all.filter(w => w.blank && w.day <= Math.max(10, Plan.current()));
-        return Quiz.start({ title: 'Part 5 · 어휘 문제 15', sets: U.sample(src, 15).map(w => ({ questions: [Gen.context(w)] })), backHref: '#/part5' });
-      }
-      const g = GRAMMAR.find(x => x.id === arg);
-      return Quiz.start({ title: 'Part 5 · ' + g.title, sets: U.shuffle(P5.byTopic[arg]).map(q => ({ questions: [P5.clone(q)] })), backHref: '#/grammar/' + arg });
-    }
-    case 'p6': {
-      const all = RC.p6Sets();
-      return Quiz.start({ title: 'Part 6 장문 빈칸', sets: arg === 'all' ? U.shuffle(all).slice(0, 3) : [all[+arg]], backHref: '#/part6' });
-    }
-    case 'p7': {
-      const t = arg === 'all' ? null : arg;
-      const sets = RC.p7Sets(t);
-      return Quiz.start({ title: 'Part 7 · ' + (t ? P7_TYPES[t].name : '랜덤 독해'), sets: U.shuffle(sets).slice(0, t ? 6 : 3), backHref: '#/part7' });
-    }
-    case 'p7set': {
-      const s = RC.p7Sets().find(x => x.id === arg);
-      return Quiz.start({ title: 'Part 7 독해', sets: [s], backHref: '#/part7' });
-    }
-    case 'lc': {
-      if (arg === 'p2') return Quiz.start({ title: 'Part 2 · 질의응답 10문제', sets: U.sample(PART2.map((_, i) => i), 10).map(i => RC.p2Set(i)), backHref: '#/listening' });
-      if (arg === 'p34') return Quiz.start({ title: 'Part 3·4 · 대화/담화', sets: U.sample(PART34.map((_, i) => i), 3).map(i => RC.p34Set(i)), backHref: '#/listening' });
-      const pool = Vocab.learnedWords().length >= 10 ? Vocab.learnedWords() : Vocab.all.filter(w => w.day <= Math.max(5, Plan.current()));
-      if (arg === 'word') return Quiz.start({ title: '단어 듣고 뜻 고르기', sets: U.sample(pool, 10).map(w => Gen.listenWord(w).set), backHref: '#/listening' });
-      if (arg === 'dict') return Quiz.start({ title: '예문 받아쓰기 5문장', sets: U.sample(pool.filter(w => w.exPlain.length < 75), 5).map(w => Gen.dictSet(w)), backHref: '#/listening' });
-      break;
-    }
+    case 'p5': case 'p6': case 'p7': case 'p7set': case 'lc': return doPractice(kind, arg);
     case 'vday': { // 단어장 Day별 테스트
       const rand = Math.random;
       const ws = U.shuffle(Vocab.byDay[n - 1].words);
@@ -500,98 +470,6 @@ on('/grammar/:id', (idq) => {
 });
 
 /* =========================================================
- * Part 5 / 6 / 7
- * ========================================================= */
-on('/part5', () => {
-  $app().innerHTML = `
-    ${header('✏️ Part 5 · 문법 유형별 연습', '단문 빈칸 채우기. 유형을 골라 집중 연습하거나 전체 랜덤으로 실전처럼 풀어보세요.')}
-    <div class="grid grid-2" style="margin-bottom:8px">
-      <a class="tile" href="#/do/p5/all"><div class="t-icon">🎲</div><div class="t-title">전체 랜덤 15문제</div><div class="t-desc">모든 문법 유형 섞어서 · ${accBadge(statOf('p5'))}</div></a>
-      <a class="tile" href="#/do/p5/vocab"><div class="t-icon">🔤</div><div class="t-title">어휘 문제 15문제</div><div class="t-desc">내가 외운 단어로 만든 문맥 빈칸 · ${accBadge(statOf('p5:vocab'))}</div></a>
-    </div>
-    <h2>문법 유형별</h2>
-    <div class="grid grid-3">${GRAMMAR.map(g => `<a class="tile" href="#/do/p5/${g.id}"><div class="t-icon">${g.icon}</div><div class="t-title">${U.esc(g.title)}</div><div class="t-desc">${g.qs.length}문제</div><div style="margin-top:6px">${accBadge(statOf('p5:' + g.id))}</div></a>`).join('')}</div>
-    <p class="small muted" style="margin-top:16px">💡 개념이 헷갈리면 <a href="#/grammar">문법 개념 학습</a>에서 먼저 정리하세요.</p>`;
-});
-
-on('/part6', () => {
-  $app().innerHTML = `
-    ${header('🧩 Part 6 · 장문 빈칸', '지문 1개당 4문제: 문법 · 어휘 · 접속부사 · 문장 삽입. 문장 삽입은 앞뒤 문맥을 꼭 확인하세요!')}
-    <div class="row" style="margin-bottom:14px"><a class="btn primary" href="#/do/p6/all">🎲 랜덤 3지문 풀기</a>${accBadge(statOf('p6'))}</div>
-    <div class="grid grid-2">${PART6.map((p, i) => `<a class="tile" href="#/do/p6/${i}"><span class="badge blue">${U.esc(p.type)}</span><div class="t-title">${U.esc(p.title)}</div><div class="t-desc">${p.qs.map(q => q[3]).join(' · ')}</div></a>`).join('')}</div>`;
-});
-
-on('/part7', () => {
-  const count = k => PART7.reduce((n, p) => n + p.qs.filter(q => q.k === k).length, 0);
-  $app().innerHTML = `
-    ${header('📰 Part 7 · 독해 유형별 연습', '문제 유형별로 지문을 골라 풀 수 있어요. 각 유형의 공략법을 먼저 읽어보세요.')}
-    <div class="row" style="margin-bottom:14px"><a class="btn primary" href="#/do/p7/all">🎲 랜덤 3지문</a>${accBadge(statOf('p7'))}</div>
-    <div class="grid grid-2">${Object.entries(P7_TYPES).map(([k, v]) => `
-      <a class="tile" href="#/do/p7/${k}"><div class="row"><span class="t-icon">${v.icon}</span><span class="spacer"></span>${accBadge(statOf('p7:' + k))}</div>
-        <div class="t-title">${v.name} <span class="small muted">(${count(k)}문제)</span></div><div class="t-desc">💡 ${v.tip}</div></a>`).join('')}</div>
-    <h2>지문 목록</h2>
-    <div class="grid grid-3">${PART7.map(p => `<a class="tile" href="#/do/p7set/${p.id}"><div class="row">${p.passages.map(ps => `<span class="badge">${U.esc(ps.type)}</span>`).join('')}</div>
-      <div class="t-desc" style="margin-top:6px">${p.qs.length}문제 · ${[...new Set(p.qs.map(q => P7_TYPES[q.k].name))].join(', ')}</div></a>`).join('')}</div>`;
-});
-
-/* =========================================================
- * 듣기
- * ========================================================= */
-on('/listening', () => {
-  const ok = TTS.supported;
-  $app().innerHTML = `
-    ${header('🎧 듣기 훈련', '브라우저 음성 합성으로 원어민 발음을 들려줍니다. 미국·영국·호주 억양은 <a href="#/settings">설정</a>에서 바꿀 수 있어요.')}
-    ${ok ? '' : '<div class="card" style="border-color:var(--bad)">⚠️ 이 브라우저는 음성 재생을 지원하지 않아요. Chrome, Edge, Safari 최신 버전을 사용해 주세요.</div>'}
-    <div class="card" style="margin-bottom:14px"><div class="row"><b>🔊 소리 테스트</b><button class="btn sm" data-say="Welcome to the TOEIC listening practice. Can you hear me clearly?">재생</button><span class="small muted">소리가 안 들리면 기기 볼륨과 설정의 음성을 확인하세요.</span></div></div>
-    <div class="grid grid-2">
-      <a class="tile" href="#/do/lc/p2"><div class="t-icon">💬</div><div class="t-title">Part 2 · 질의응답 (10문제)</div><div class="t-desc">질문과 보기 3개를 듣고 고르기. 보기 문장은 답한 후에 공개돼요.</div><div style="margin-top:6px">${accBadge(statOf('lc:p2'))}</div></a>
-      <a class="tile" href="#/do/lc/p34"><div class="t-icon">👥</div><div class="t-title">Part 3·4 · 대화/담화 (3세트)</div><div class="t-desc">2~3인 대화, 안내 방송, 전화 메시지를 듣고 3문제씩</div><div style="margin-top:6px">${accBadge(statOf('lc:p34'))}</div></a>
-      <a class="tile" href="#/do/lc/word"><div class="t-icon">👂</div><div class="t-title">단어 듣고 뜻 고르기 (10문제)</div><div class="t-desc">외운 단어의 발음을 귀로 확인</div><div style="margin-top:6px">${accBadge(statOf('lc:word'))}</div></a>
-      <a class="tile" href="#/do/lc/dict"><div class="t-icon">✍️</div><div class="t-title">예문 받아쓰기 (5문장)</div><div class="t-desc">들리는 문장을 그대로 입력 → 틀린 단어 표시</div><div style="margin-top:6px">${accBadge(statOf('lc:dict'))}</div></a>
-    </div>
-    <h2>Part 2 질문 유형별 공략</h2>
-    <div class="concept">
-      <ul>
-        <li><b>의문사 의문문</b>(Who/When/Where/Why/How/What): 첫 단어(의문사)를 절대 놓치지 마세요. <b>Yes/No로 시작하는 보기는 오답!</b></li>
-        <li><b>제안·요청</b>(Why don't we ~ / Could you ~ / Would you mind ~): Sure, Of course, That sounds good / 거절 + 이유</li>
-        <li><b>선택 의문문</b>(A or B): 둘 중 하나, 둘 다, 제3의 선택이 정답. Yes/No 불가</li>
-        <li><b>간접 응답</b>이 정답인 경우가 많아요: "아직 결정 안 됐어요", "~에게 물어보세요", "이메일 못 받으셨어요?"</li>
-        <li><b>함정</b>: 질문 단어 반복·유사 발음(launch/lunch)·다의어(order, book, left) 보기는 대부분 오답</li>
-      </ul>
-    </div>`;
-});
-
-/* =========================================================
- * 미니 모의고사
- * ========================================================= */
-on('/test', () => {
-  const hist = (Store.data.tests || []).slice(-10).reverse();
-  $app().innerHTML = `
-    ${header('⏱️ 미니 모의고사', '실전처럼 끝까지 풀고 한 번에 채점합니다. 해설은 제출 후 확인할 수 있어요.')}
-    <div class="grid grid-2">
-      <button class="tile" id="tMini"><div class="t-icon">⚡</div><div class="t-title">미니 테스트 (약 25분)</div><div class="t-desc">LC: Part 2 ×5, Part 3·4 ×1세트<br>RC: Part 5 ×12, Part 6 ×1지문, Part 7 ×2지문 · 총 ${5 + 3 + 12 + 4}+문제</div></button>
-      <button class="tile" id="tRC"><div class="t-icon">📚</div><div class="t-title">RC 집중 (약 20분)</div><div class="t-desc">Part 5 ×15, Part 6 ×1지문, Part 7 ×2지문</div></button>
-    </div>
-    <h2>응시 기록</h2>
-    ${hist.length ? `<div class="card">${hist.map(t => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--border)"><b>${t.date}</b><span>${U.esc(t.name)}</span><span class="spacer"></span><span class="badge ${t.score >= 75 ? 'green' : t.score >= 50 ? 'blue' : 'red'}">${t.score}점 (${t.c}/${t.t})</span><span class="small muted">${U.fmtTime(t.sec)}</span></div>`).join('')}</div>` : '<p class="muted">아직 응시 기록이 없어요.</p>'}`;
-  const run = (name, sets, sec) => Quiz.start({
-    title: name, sets, mode: 'exam', timeLimit: sec, backHref: '#/test',
-    onFinish: r => { (Store.data.tests = Store.data.tests || []).push({ date: U.today(), name, score: r.score, c: r.correct, t: r.total, sec: r.elapsed }); Store.save(); },
-  });
-  const p7 = () => U.sample(RC.p7Sets(), 2);
-  document.getElementById('tMini').addEventListener('click', () => run('미니 모의고사', [
-    ...U.sample(PART2.map((_, i) => i), 5).map(i => RC.p2Set(i)),
-    RC.p34Set(Math.floor(Math.random() * PART34.length)),
-    ...U.sample(P5.all, 12).map(q => ({ questions: [P5.clone(q)] })),
-    U.sample(RC.p6Sets(), 1)[0], ...p7(),
-  ], 25 * 60));
-  document.getElementById('tRC').addEventListener('click', () => run('RC 집중 모의고사', [
-    ...U.sample(P5.all, 15).map(q => ({ questions: [P5.clone(q)] })),
-    U.sample(RC.p6Sets(), 1)[0], ...p7(),
-  ], 20 * 60));
-});
-
-/* =========================================================
  * 오답노트
  * ========================================================= */
 const CAT_NAMES = () => ({
@@ -676,6 +554,11 @@ on('/settings', () => {
       ${voices.length ? '' : '<p class="small muted">음성 목록을 불러오는 중이거나 영어 음성이 없어요. 페이지를 새로고침해 보세요.</p>'}
     </div>
     <div class="card">
+      <h3 style="margin-top:0">📝 문제</h3>
+      <label class="row" style="gap:6px"><input type="checkbox" id="sMock" ${s.mockInPractice !== false ? 'checked' : ''}> 파트별 연습·100일 플랜에 실전 모의고사 문제도 포함하기</label>
+      <p class="small muted" style="margin:4px 0 0">끄면 모의고사 문제는 모의고사에서만 나와요 (처음 보는 상태로 실전처럼 풀고 싶을 때).</p>
+    </div>
+    <div class="card">
       <h3 style="margin-top:0">🎨 화면</h3>
       <select id="sTheme" style="max-width:240px"><option value="">시스템 설정 따르기</option><option value="light" ${s.theme === 'light' ? 'selected' : ''}>라이트</option><option value="dark" ${s.theme === 'dark' ? 'selected' : ''}>다크</option></select>
     </div>
@@ -690,6 +573,7 @@ on('/settings', () => {
   document.getElementById('sVoice').addEventListener('change', e => { s.voice = e.target.value; save(); });
   document.getElementById('sRate').addEventListener('input', e => { s.rate = +e.target.value; document.getElementById('rateVal').textContent = s.rate; save(); });
   document.getElementById('sTest').addEventListener('click', () => TTS.speak('The quarterly meeting has been rescheduled to Thursday afternoon.'));
+  document.getElementById('sMock').addEventListener('change', e => { s.mockInPractice = e.target.checked; save(); });
   document.getElementById('sTheme').addEventListener('change', e => { s.theme = e.target.value; save(); applyTheme(); });
   document.getElementById('sExport').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(Store.data, null, 1)], { type: 'application/json' });

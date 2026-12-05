@@ -165,8 +165,9 @@ const Plan = {
     const rand = U.rng('ls' + n);
     const info = this.info(n);
     const sets = [];
-    for (let k = 0; k < 3; k++) sets.push(RC.p2Set(((n - 1) * 3 + k) % PART2.length));
-    if (info.p34 >= 0) sets.push(RC.p34Set(info.p34));
+    const p2 = Bank.pool('p2', { lv: 0 }), p34 = Bank.pool('p34', { lv: 0 });
+    for (let k = 0; k < 3; k++) sets.push(p2[((n - 1) * 3 + k) % p2.length]);
+    if (info.p34 >= 0) sets.push(p34[(n / 2 - 1) % p34.length]);
     U.sample(Vocab.byDay[n - 1].words.filter(w => w.pos !== 'ph' || w.exPlain.length < 70), 2, rand).forEach(w => sets.push(Gen.dictSet(w)));
     return sets;
   },
@@ -180,7 +181,8 @@ const Plan = {
     const others = U.sample(P5.all.filter(q => !q.cat.endsWith(':' + info.grammar.id)), 2, rand);
     const vocabQs = U.sample(Vocab.byDay[n - 1].words.filter(w => w.blank), 3, rand).map(w => Gen.context(w, rand));
     const sets = [...focus, ...others, ...vocabQs].map(q => ({ questions: [P5.clone(q)] }));
-    const rcSet = info.rc.kind === 'p6' ? RC.p6Sets()[info.rc.idx] : RC.p7Sets()[info.rc.idx];
+    const rcPool = Bank.pool(info.rc.kind, { lv: 0 });
+    const rcSet = rcPool[(info.rc.kind === 'p6' ? n / 3 - 1 : n - 1 - Math.floor(n / 3)) % rcPool.length];
     sets.push(rcSet);
     return sets;
   },

@@ -6,6 +6,7 @@
  *  세트 형식: {passages:[{type,title,html}], audio:{lines:[...]}, questions:[...] }
  * ========================================================= */
 const LBL = ['A', 'B', 'C', 'D', 'E'];
+const LV_NAMES = { 1: '기초', 2: '중급', 3: '고급' };
 
 const Quiz = {
   s: null,
@@ -45,7 +46,7 @@ const Quiz = {
     const s = this.s, st = s.sets[s.idx];
     const app = document.getElementById('app');
     const hasPassage = st.passages && st.passages.length;
-    const qNumStart = s.sets.slice(0, s.idx).reduce((n, x) => n + x.questions.length, 0);
+    const qNumStart = (s.numStart ? s.numStart - 1 : 0) + s.sets.slice(0, s.idx).reduce((n, x) => n + x.questions.length, 0);
     const timer = s.mode === 'exam' && s.timeLimit
       ? `<span class="timer" id="qTimer">⏱ ${U.fmtTime(s.remain)}</span>`
       : `<span class="timer">${s.idx + 1} / ${s.sets.length}</span>`;
@@ -57,6 +58,8 @@ const Quiz = {
         <div class="progress"><div style="width:${U.pct(s.mode === 'exam' ? s.idx : this.answeredCount, s.mode === 'exam' ? s.sets.length : this.total)}%"></div></div>
         ${timer}
       </div>
+      ${s.mode === 'exam' && s.sets.length > 8 ? this.jumpHTML() : ''}
+      ${st.label ? `<div class="part-label">${U.esc(st.label)}</div>` : ''}
       ${st.audio ? this.audioBox(st) : ''}
       <div class="qset ${hasPassage ? 'has-passage' : ''}">
         ${hasPassage ? `<div>${st.passages.map(p => `
@@ -77,17 +80,33 @@ const Quiz = {
       </div>`;
 
     this.bind(st);
-    if (st.audio && st.audio.autoplay !== false && s.autoplayed !== s.idx) { s.autoplayed = s.idx; setTimeout(() => this.play(st), 300); }
+    s.played = s.played || new Set();
+    if (st.audio && st.audio.autoplay !== false && s.autoplayed !== s.idx && !(s.noReplay && s.played.has(st))) {
+      s.autoplayed = s.idx; s.played.add(st); setTimeout(() => this.play(st), 300);
+    }
     window.scrollTo(0, 0);
   },
 
   audioBox(st) {
+    if (this.s.noReplay) return `<div class="audio-box"><span style="font-size:1.4rem">🎧</span><div><b>${U.esc(st.audio.label || '음성을 듣고 답하세요')}</b><div class="small muted">실전 모드: 음성은 한 번만 재생돼요</div></div></div>`;
     return `<div class="audio-box">
       <button class="play" id="qPlay" aria-label="재생">▶</button>
       <div><b>${U.esc(st.audio.label || '음성을 듣고 답하세요')}</b><div class="small muted">재생 버튼을 눌러 다시 들을 수 있어요 · 속도는 설정에서 변경</div></div>
       <span class="spacer"></span>
       <button class="btn sm" id="qSlow">🐢 천천히</button>
     </div>`;
+  },
+
+  /** 모의고사: 문제 번호로 이동 */
+  jumpHTML() {
+    const s = this.s;
+    let n = s.numStart || 1;
+    const opts = s.sets.map((st, i) => {
+      const from = n, to = n + st.questions.length - 1; n = to + 1;
+      const done = st.questions.every(q => s.answers.has(q));
+      return `<option value="${i}" ${i === s.idx ? 'selected' : ''}>${done ? '✓' : '·'} ${from}${to > from ? '–' + to : ''}번${st.label ? ' (' + st.label.split(' · ')[0] + ')' : ''}</option>`;
+    }).join('');
+    return `<div class="row small" style="margin:-4px 0 10px"><span class="muted">문제 이동</span><select id="qJump" style="width:auto">${opts}</select><span class="muted">답한 문제 ${this.answeredCount}/${this.total}</span></div>`;
   },
 
   play(st, rate) {
@@ -104,7 +123,7 @@ const Quiz = {
     const tag = q.tag ? `<span class="badge blue">${U.esc(q.tag)}</span>` : '';
     if (q.type === 'dict') {
       return `<div class="question" data-q="${num}">
-        <div class="q-meta"><span class="badge">${num}번</span>${tag}</div>
+        <div class="q-meta"><span class="badge">${num}번</span>${tag}${q.lv ? `<span class="lv lv${q.lv}">${LV_NAMES[q.lv]}</span>` : ''}</div>
         <div class="q-text">${q.q || '들리는 문장을 그대로 받아 적으세요.'} ${q.say ? `<button class="speak" data-say="${U.esc(q.say)}" title="다시 듣기">🔊</button>` : ''}</div>
         <input type="text" class="dict-input" placeholder="여기에 영어로 입력 후 Enter" value="${ans ? U.esc(ans.text) : ''}" ${instantShown ? 'disabled' : ''} autocomplete="off" autocapitalize="off" spellcheck="false">
         ${instantShown ? '' : `<div class="row" style="margin-top:8px"><button class="btn sm primary dict-check">확인</button><button class="btn sm ghost dict-skip">모르겠어요 (정답 보기)</button></div>`}
@@ -113,7 +132,7 @@ const Quiz = {
     }
     const hidden = q.lcHide && !instantShown;
     return `<div class="question" data-q="${num}">
-      <div class="q-meta"><span class="badge">${num}번</span>${tag}</div>
+      <div class="q-meta"><span class="badge">${num}번</span>${tag}${q.lv ? `<span class="lv lv${q.lv}">${LV_NAMES[q.lv]}</span>` : ''}</div>
       ${q.q ? `<div class="q-text">${q.q}</div>` : ''}
       <div class="choices ${hidden ? 'lc-hidden' : ''}">
         ${q.choices.map((c, i) => {
@@ -182,6 +201,7 @@ const Quiz = {
         }
       }));
     });
+    document.getElementById('qJump')?.addEventListener('change', e => { s.idx = +e.target.value; this.render(); });
     document.getElementById('qPlay')?.addEventListener('click', () => this.play(st));
     document.getElementById('qSlow')?.addEventListener('click', () => this.play(st, 0.65));
     document.getElementById('qPrev')?.addEventListener('click', () => { s.idx--; this.render(); });
@@ -229,6 +249,7 @@ const Quiz = {
     const msg = r.score >= 90 ? '훌륭해요! 🎉' : r.score >= 70 ? '잘했어요! 👍' : r.score >= 50 ? '조금만 더 힘내요 💪' : '오답노트로 복습해봐요 📚';
     document.getElementById('app').innerHTML = `
       <div class="breadcrumb"><a href="${s.backHref || '#/'}">← 돌아가기</a></div>
+      ${s.resultExtra ? s.resultExtra(r) : ''}
       <div class="card result-hero">
         <div class="muted">${U.esc(s.title || '')}</div>
         <div class="score">${r.score}점</div>

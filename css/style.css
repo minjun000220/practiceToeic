@@ -276,3 +276,9 @@ kbd { background: var(--surface-2); border: 1px solid var(--border); border-radi
 .data-table th { color: var(--muted); font-size: .8rem; font-weight: 700; }
 @media (max-width: 600px) { .user-chip { display: none; } }
 [hidden] { display: none !important; }
+
+.part-label { display: inline-block; background: var(--text); color: var(--bg); font-weight: 800; font-size: .8rem; padding: 3px 10px; border-radius: 6px; margin-bottom: 10px; letter-spacing: .03em; }
+.lv { font-size: .72rem; font-weight: 700; padding: 1px 7px; border-radius: 99px; }
+.lv1 { background: var(--ok-weak); color: var(--ok); } .lv2 { background: var(--primary-weak); color: var(--primary); } .lv3 { background: var(--bad-weak); color: var(--bad); }
+.score-split { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; text-align: center; }
+.score-split .stat-num { color: var(--primary); }
