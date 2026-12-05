@@ -12,9 +12,9 @@ function applyTheme() {
   const t = Store.data.settings.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   document.documentElement.setAttribute('data-theme', t);
 }
-function statOf(prefix) {
+function statOf(prefix, stats = Store.data.stats) {
   let c = 0, t = 0;
-  Object.entries(Store.data.stats).forEach(([k, v]) => { if (k === prefix || k.startsWith(prefix + ':') || (prefix.endsWith(':') && k.startsWith(prefix))) { c += v.c; t += v.t; } });
+  Object.entries(stats || {}).forEach(([k, v]) => { if (k === prefix || k.startsWith(prefix + ':') || (prefix.endsWith(':') && k.startsWith(prefix))) { c += v.c; t += v.t; } });
   return { c, t, p: U.pct(c, t) };
 }
 function accBadge(s) {
@@ -31,6 +31,7 @@ function on(pattern, fn) { routes.push([new RegExp('^' + pattern.replace(/:\w+/g
 
 function route() {
   if (cleanup) { cleanup(); cleanup = null; }
+  if (typeof gateBlocked === 'function' && gateBlocked()) return;
   TTS.stop();
   clearInterval(Quiz._timer);
   const path = (location.hash || '#/').slice(1) || '/';
@@ -73,6 +74,7 @@ on('/', () => {
   ].filter(a => a.s.t >= 3).sort((a, b) => a.s.p - b.s.p).slice(0, 4);
 
   $app().innerHTML = `
+    ${typeof linkBanner === 'function' ? linkBanner() : ''}
     <div class="hero">
       <div class="small" style="opacity:.85">100일 토익 플랜 · 진행 ${done}/100일</div>
       <h1 style="margin:4px 0 6px">Day ${cur} · ${U.esc(info.vocab.theme)}</h1>
@@ -698,7 +700,7 @@ on('/settings', () => {
     f.text().then(t => { try { const d = JSON.parse(t); if (!d.stats) throw 0; Store.data = Object.assign(Store.defaults(), d); Store.save(); U.toast('가져오기 완료!'); route(); } catch (err) { alert('올바른 백업 파일이 아니에요.'); } });
   });
   document.getElementById('sReset').addEventListener('click', () => {
-    if (confirm('모든 학습 기록을 지울까요? 되돌릴 수 없어요.')) { localStorage.removeItem(Store.KEY); Store.load(); U.toast('초기화했어요'); go('#/'); }
+    if (confirm('모든 학습 기록을 지울까요? 되돌릴 수 없어요.')) { localStorage.removeItem(Store.KEY); Store.load(); Store.save(); U.toast('초기화했어요'); go('#/'); }
   });
 });
 
@@ -717,4 +719,4 @@ document.addEventListener('click', e => { // 같은 주소 링크 클릭 시에�
 window.addEventListener('hashchange', route);
 if (TTS.supported) speechSynthesis.addEventListener?.('voiceschanged', () => { if (location.hash === '#/settings') route(); });
 applyTheme();
-route();
+// 시작(boot)은 accounts.js 에서

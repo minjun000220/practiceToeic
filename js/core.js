@@ -51,6 +51,7 @@ const U = {
 
 /* ---------- 저장소 (localStorage) ---------- */
 const Store = {
+  BASE: 'toeic-practice-v1',
   KEY: 'toeic-practice-v1',
   data: null,
   defaults() {
@@ -63,7 +64,8 @@ const Store = {
       srs: {},          // word -> {box, due}
       starred: {},      // word -> true
       grammarKnown: {}, // 'topic:i' -> true
-      settings: { theme: '', rate: 0.9, voice: '', accent: 'en-US' },
+      settings: { theme: '', rate: 0.9, voice: '', accent: 'en-US', level: 0, mockInPractice: true },
+      mocks: {},        // 모의고사 회차별 기록
       startDate: null,
     };
   },
@@ -72,7 +74,26 @@ const Store = {
     catch (e) { this.data = this.defaults(); }
     this.data.settings = Object.assign(this.defaults().settings, this.data.settings);
   },
-  save() { try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); } catch (e) { console.warn(e); } },
+  /** 저장 + (로그인 상태면) 클라우드 동기화 예약 */
+  save() {
+    this.data.updatedAt = Date.now();
+    this.saveLocal();
+    if (window.Cloud && Cloud.user && Cloud.profile && Cloud.schedulePush) Cloud.schedulePush();
+  },
+  saveLocal() { try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); } catch (e) { console.warn(e); } },
+  /** 로그인한 사용자별로 기록 분리. 로그인 전 이 기기의 기록은 처음 로그인한 계정으로 옮김 */
+  useUser(uid) {
+    if (!uid) { this.KEY = this.BASE; this.load(); return; }
+    this.KEY = this.BASE + ':' + uid;
+    const anon = localStorage.getItem(this.BASE);
+    if (!localStorage.getItem(this.KEY) && anon) { localStorage.setItem(this.KEY, anon); localStorage.removeItem(this.BASE); }
+    this.load();
+  },
+  replace(data) {
+    this.data = Object.assign(this.defaults(), data);
+    this.data.settings = Object.assign(this.defaults().settings, this.data.settings);
+    this.saveLocal();
+  },
   markActive() { this.data.activeDays[U.today()] = true; if (!this.data.startDate) this.data.startDate = U.today(); },
   /** 문제 결과 기록. q: 문제 객체(스냅샷 저장용) */
   record(q, correct) {
@@ -93,6 +114,8 @@ const Store = {
       } else if (d.wrong[q.id] && q._fromReview) {
         delete d.wrong[q.id];
       }
+      const ids = Object.keys(d.wrong); // 오답노트는 최근 400문제까지
+      if (ids.length > 400) ids.slice(0, ids.length - 400).forEach(k => delete d.wrong[k]);
     }
     this.save();
   },
@@ -122,6 +145,7 @@ const Store = {
   },
 };
 Store.load();
+window.Cloud = window.Cloud || { enabled: !!window.FIREBASE_CONFIG, user: null, profile: null, links: [] };
 
 /* ---------- 음성 (Web Speech API) ---------- */
 const TTS = {
