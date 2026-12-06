@@ -7,6 +7,7 @@ let cleanup = null; // 화면 이동 시 정리할 함수 (키보드 리스너 �
 /* ---------- 공통 UI ---------- */
 function updateChrome() {
   document.getElementById('streakChip').textContent = `🔥 ${Store.streak()}일`;
+  if (typeof AppInstall !== 'undefined') AppInstall.refresh();
 }
 function applyTheme() {
   const t = Store.data.settings.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -31,10 +32,11 @@ function on(pattern, fn) { routes.push([new RegExp('^' + pattern.replace(/:\w+/g
 
 function route() {
   if (cleanup) { cleanup(); cleanup = null; }
-  if (typeof gateBlocked === 'function' && gateBlocked()) return;
+  const path = (location.hash || '#/').slice(1) || '/';
+  // 앱 설치 안내(#/app)는 로그인 전에도 열람 가능
+  if (path !== '/app' && typeof gateBlocked === 'function' && gateBlocked()) return;
   TTS.stop();
   clearInterval(Quiz._timer);
-  const path = (location.hash || '#/').slice(1) || '/';
   for (const [re, fn] of routes) {
     const m = path.match(re);
     if (m) {

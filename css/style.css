@@ -282,3 +282,24 @@ kbd { background: var(--surface-2); border: 1px solid var(--border); border-radi
 .lv1 { background: var(--ok-weak); color: var(--ok); } .lv2 { background: var(--primary-weak); color: var(--primary); } .lv3 { background: var(--bad-weak); color: var(--bad); }
 .score-split { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; text-align: center; }
 .score-split .stat-num { color: var(--primary); }
+
+/* ---------- 앱 설치 (PWA) ---------- */
+.app-btn { background: var(--primary); color: #fff; border: none; border-radius: 99px; padding: 6px 12px; font-size: .86rem; font-weight: 700; white-space: nowrap; }
+.app-btn:hover { filter: brightness(1.08); }
+@media (max-width: 600px) { .app-btn .app-btn-text { display: none; } .app-btn { padding: 6px 9px; } }
+.app-hero { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.app-hero img { border-radius: 20px; box-shadow: 0 6px 20px rgba(52, 97, 255, .25); flex: none; }
+.install-cta { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; border: 2px solid var(--primary); }
+.btn.big { padding: 12px 22px; font-size: 1.05rem; }
+.banner.warn { background: var(--bad-weak); }
+.install-card.mine { border: 2px solid var(--primary); }
+.install-card h3 { margin-top: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.install-steps { padding-left: 20px; margin: 0; line-height: 1.7; }
+.install-steps li + li { margin-top: 6px; }
+.install-perks { list-style: none; padding: 0; margin: 0; line-height: 1.9; }
+.qr-box { width: 180px; height: 180px; margin: 6px auto 12px; background: #fff; border-radius: 12px; padding: 6px; }
+.qr-box svg { width: 100%; height: 100%; display: block; }
+.url-box { background: var(--surface-2); border-radius: 10px; padding: 8px 12px; font-family: ui-monospace, Menlo, monospace; font-size: .85rem; word-break: break-all; }
+.ios-share { display: inline-block; border: 1.5px solid currentColor; border-radius: 5px; padding: 0 4px; font-size: .85em; line-height: 1.2; }
+.auth-app-link { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 14px; border-radius: 12px; background: var(--primary-weak); color: var(--text); font-size: .9rem; }
+.auth-app-link img { border-radius: 9px; }

@@ -63,6 +63,7 @@ function updateUserChrome() {
     chip.hidden = false;
     chip.innerHTML = `<a href="#/account">${isInst ? '👩‍🏫' : '🎓'} ${U.esc(Cloud.profile.name)}</a>`;
   } else chip.hidden = true;
+  if (typeof AppInstall !== 'undefined') AppInstall.refresh();
 }
 
 /* ---------- 로그인 / 회원가입 ---------- */
@@ -90,6 +91,7 @@ function renderLogin(tab = 'login') {
         <button class="btn" style="width:100%" id="aGoogle"><b style="color:#4285f4">G</b> Google 계정으로 계속하기</button>
         ${tab === 'login' ? '<p class="small" style="text-align:center;margin:12px 0 0"><a href="javascript:void 0" id="aReset">비밀번호를 잊으셨나요?</a></p>' : ''}
       </div>
+      ${typeof AppInstall !== 'undefined' && !AppInstall.isStandalone() ? `<a class="auth-app-link" href="#/app"><img src="icons/icon-192.png" alt="" width="36" height="36"><span><b>📱 앱으로 설치하기</b><br><span class="muted small">휴대폰·PC 홈 화면에서 바로 공부</span></span><span style="margin-left:auto">›</span></a>` : ''}
     </div>`;
   const err = document.getElementById('aErr');
   $app().querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => renderLogin(b.dataset.tab)));
