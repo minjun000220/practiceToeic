@@ -28,7 +28,7 @@
 - **아이폰·아이패드**: Safari → 공유 버튼 → **홈 화면에 추가**
 - 설치 페이지에 기기별 안내와 **QR 코드**(PC에서 보고 휴대폰으로 열기), 링크 복사·공유가 있어요. 카카오톡 등 앱 안 브라우저로 열면 외부 브라우저로 열도록 안내해요.
 - 한 번 열면 오프라인에서도 학습할 수 있고, 업데이트는 자동 반영돼요. 기록은 웹과 같은 계정에 동기화됩니다.
-- `https://` 주소(GitHub Pages)에서만 설치할 수 있어요.
+- `https://` 주소(Vercel·GitHub Pages)에서만 설치할 수 있어요.
 
 > 새 JS/CSS 파일을 추가했다면 `sw.js`의 `ASSETS` 목록에 넣고 `VERSION`을 올려 주세요(오프라인 캐시용).
 
@@ -44,7 +44,7 @@
 
 1. https://console.firebase.google.com → **프로젝트 추가**
 2. **Authentication → 시작하기 → 로그인 방법**에서 `이메일/비밀번호`와 `Google`을 사용 설정
-3. **Authentication → 설정 → 승인된 도메인**에 `minjun000220.github.io` 추가 (GitHub Pages 주소)
+3. **Authentication → 설정 → 승인된 도메인**에 배포 주소의 도메인 추가 — Vercel이면 `프로젝트이름.vercel.app` (커스텀 도메인을 연결했다면 그 도메인도). `https://`와 `/`는 빼고 도메인만 입력
 4. **Firestore Database → 데이터베이스 만들기** (프로덕션 모드) → **규칙** 탭에 이 저장소의 `firestore.rules` 내용을 붙여넣고 **게시**
 5. **프로젝트 설정(⚙️) → 내 앱 → 웹 앱 추가(</>)** → 표시되는 `firebaseConfig` 값을 `js/firebase-config.js`의 `window.FIREBASE_CONFIG`에 붙여넣고 커밋
 
@@ -54,6 +54,7 @@
 ## 실행 방법
 
 - **로컬**: `index.html`을 브라우저로 열거나, 폴더에서 `python3 -m http.server` 실행 후 `http://localhost:8000` 접속
+- **Vercel로 배포 (현재 사용 중)**: Vercel에서 이 GitHub 저장소를 Import 하면 끝 — 빌드 설정 없이 Framework Preset은 `Other`, Root는 저장소 루트. `main`에 푸시할 때마다 자동으로 다시 배포돼요. `vercel.json`은 앱(서비스 워커) 업데이트가 바로 반영되도록 캐시 헤더만 지정해요.
 - **GitHub Pages로 배포**: 저장소 **Settings → Pages → Build and deployment**에서 Source를 `Deploy from a branch`, Branch를 `main` / `(root)`로 저장하면 `https://<아이디>.github.io/practiceToeic/` 에서 접속할 수 있어요.
 
 > 🔊 음성은 브라우저의 음성 합성(Web Speech API)을 사용합니다. Chrome·Edge·Safari 최신 버전을 권장해요.
