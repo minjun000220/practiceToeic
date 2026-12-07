@@ -20,7 +20,7 @@ web.use((req, res, next) => {
 web.use(express.static(root, { index: 'index.html' }));
 
 getDb()
-  .then((db) => web.listen(PORT, () => console.log(`TOEIC 연습실 http://localhost:${PORT} (db: ${db.kind})`)))
+  .then((db) => web.listen(PORT, () => console.log(`TOEIC King http://localhost:${PORT} (db: ${db.kind})`)))
   .catch((e) => {
     console.error('DB 초기화 실패:', e);
     process.exit(1);

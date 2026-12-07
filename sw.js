@@ -3,7 +3,7 @@
  * 회원 전용 콘텐츠(/api/content/*): 네트워크 우선 → 오프라인이면 캐시 (로그아웃하면 cloud.js 가 지움)
  * 그 밖의 /api/ 요청(로그인·동기화): 서비스 워커가 건드리지 않음
  * 파일을 추가했다면 아래 ASSETS에도 넣고 VERSION을 올려 주세요. */
-const VERSION = 'toeic-v2';
+const VERSION = 'toeic-v3';
 const ASSETS = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',

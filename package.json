@@ -2,7 +2,7 @@
   "name": "practicetoeic",
   "version": "1.0.0",
   "private": true,
-  "description": "TOEIC 연습실 — 회원 전용 100일 토익 학습 + 강사/학생 진도 관리",
+  "description": "TOEIC King — 회원 전용 100일 토익 학습 + 강사/학생 진도 관리",
   "type": "module",
   "engines": {
     "node": ">=22.13"

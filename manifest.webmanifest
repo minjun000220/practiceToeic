@@ -1,6 +1,6 @@
 {
-  "name": "TOEIC 연습실 · 100일 완성",
-  "short_name": "TOEIC 연습실",
+  "name": "TOEIC King · 100일 완성",
+  "short_name": "TOEIC King",
   "description": "100일 토익 플랜: 단어 암기, 문법 개념, Part 2~7 유형별 연습, 실전 모의고사, 듣기·받아쓰기, 오답노트",
   "id": "./",
   "start_url": "./#/",

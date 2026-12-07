@@ -78,7 +78,7 @@ function renderAppPage(guest) {
 
   let main;
   if (A.isStandalone()) {
-    main = `<div class="banner ok">✅ 지금 앱으로 실행 중이에요. 홈 화면의 <b>TOEIC 연습실</b> 아이콘으로 언제든 열 수 있어요.</div>`;
+    main = `<div class="banner ok">✅ 지금 앱으로 실행 중이에요. 홈 화면의 <b>TOEIC King</b> 아이콘으로 언제든 열 수 있어요.</div>`;
   } else if (inApp) {
     const kakao = inApp === '카카오톡';
     main = `<div class="banner warn">⚠️ <b>${inApp}</b> 안의 브라우저에서는 앱을 설치할 수 없어요.<br>
@@ -99,7 +99,7 @@ function renderAppPage(guest) {
     ${guest ? '<p><a href="#/">← 로그인 화면으로</a></p>' : ''}
     <div class="app-hero">
       <img src="icons/icon-192.png" alt="" width="84" height="84">
-      <div><h1 style="margin:0">📱 TOEIC 연습실 앱</h1>
+      <div><h1 style="margin:0">📱 TOEIC King 앱</h1>
       <p class="muted" style="margin:4px 0 0">휴대폰·태블릿·PC에 앱으로 설치하고 홈 화면에서 바로 공부하세요. 무료 · 앱스토어 필요 없음</p></div>
     </div>
     ${!secure ? '<div class="banner warn">⚠️ 앱 설치는 <b>https://</b> 주소(Vercel 배포 주소)에서 열었을 때만 동작해요.</div>' : ''}
@@ -129,7 +129,7 @@ function renderAppPage(guest) {
       ${step('💻', 'PC (윈도우 · 맥)', [
         '<b>Chrome</b> 또는 <b>Edge</b>로 이 사이트를 열어요',
         '주소창 오른쪽의 <b>설치 아이콘 ⊕</b>을 누르거나, 메뉴 <b>⋮ → 저장 및 공유 → 앱 설치</b> (Edge: <b>⋯ → 앱 → 이 사이트를 앱으로 설치</b>)',
-        '바탕화면·시작 메뉴에 <b>TOEIC 연습실</b>이 생겨요'], 'desktop')}
+        '바탕화면·시작 메뉴에 <b>TOEIC King</b>이 생겨요'], 'desktop')}
       <div class="card install-card">
         <h3>❓ 자주 묻는 질문</h3>
         <p class="small"><b>앱스토어·플레이스토어에 있나요?</b><br>스토어 없이 위 방법으로 바로 설치하는 웹앱이에요. 기능과 기록은 웹과 똑같아요.</p>
@@ -142,5 +142,5 @@ function renderAppPage(guest) {
     try { await navigator.clipboard.writeText(url); U.toast('링크를 복사했어요'); }
     catch { const r = document.createRange(); r.selectNodeContents(document.getElementById('appUrl')); getSelection().removeAllRanges(); getSelection().addRange(r); U.toast('링크를 선택했어요 — 복사해 주세요'); }
   });
-  document.getElementById('appShare')?.addEventListener('click', () => navigator.share({ title: 'TOEIC 연습실', text: '100일 토익 연습 앱', url }).catch(() => {}));
+  document.getElementById('appShare')?.addEventListener('click', () => navigator.share({ title: 'TOEIC King', text: '100일 토익 연습 앱', url }).catch(() => {}));
 }

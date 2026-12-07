@@ -1,4 +1,4 @@
-// TOEIC 연습실 API (Express)
+// TOEIC King API (Express)
 //  - 아이디/비밀번호 회원가입·로그인 (JWT 를 httpOnly 쿠키에 저장)
 //  - 학생 → 강사 친구 요청, 강사 수락/거절
 //  - 학습 기록 동기화, 강사의 학생 진도 조회

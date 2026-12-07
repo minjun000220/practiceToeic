@@ -166,7 +166,7 @@
     appEl().innerHTML = `
       <div class="landing-wrap">
         <section class="landing-hero">
-          <div class="landing-logo"><img src="icons/icon-192.png" width="44" height="44" alt=""><span><b>TOEIC</b> 연습실</span></div>
+          <div class="landing-logo"><img src="icons/icon-192.png" width="44" height="44" alt=""><span><b>TOEIC</b> King</span></div>
           <h1>토익 점수,<br>100일 루틴으로 탄탄하게.</h1>
           <p>매일 정해진 단어·듣기·실전 문제를 풀고, 담당 강사님이 내 진도와 약한 유형을 함께 확인해요.</p>
           <ul>
