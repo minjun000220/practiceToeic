@@ -565,9 +565,9 @@ on('/settings', () => {
       <select id="sTheme" style="max-width:240px"><option value="">시스템 설정 따르기</option><option value="light" ${s.theme === 'light' ? 'selected' : ''}>라이트</option><option value="dark" ${s.theme === 'dark' ? 'selected' : ''}>다크</option></select>
     </div>
     <div class="card">
-      <h3 style="margin-top:0">💾 학습 기록 백업</h3>
-      <p class="small muted">기록은 이 브라우저에만 저장돼요. 다른 기기로 옮기려면 백업 파일을 내보내고 가져오세요.</p>
-      <div class="row"><button class="btn" id="sExport">⬇️ 내보내기</button><label class="btn">⬆️ 가져오기<input type="file" id="sImport" accept=".json" hidden></label>
+      <h3 style="margin-top:0">☁️ 학습 기록</h3>
+      <p class="small muted">기록은 <b>내 계정(@${U.esc(Cloud.profile ? Cloud.profile.username : '')})</b>에 자동 저장돼요. 다른 기기에서 같은 아이디로 로그인하면 그대로 이어서 할 수 있어요.${Cloud.lastPush ? ` · 마지막 저장 ${Cloud.lastPush.toLocaleTimeString()}` : ''}</p>
+      <div class="row"><button class="btn" id="sSync">☁️ 지금 저장</button><button class="btn ghost" id="sExport">⬇️ 백업 파일 받기</button>
       <span class="spacer"></span><button class="btn bad" id="sReset">전체 초기화</button></div>
     </div>`;
   const save = () => { Store.save(); };
@@ -581,12 +581,13 @@ on('/settings', () => {
     const blob = new Blob([JSON.stringify(Store.data, null, 1)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `toeic-backup-${U.today()}.json`; a.click();
   });
-  document.getElementById('sImport').addEventListener('change', e => {
-    const f = e.target.files[0]; if (!f) return;
-    f.text().then(t => { try { const d = JSON.parse(t); if (!d.stats) throw 0; Store.data = Object.assign(Store.defaults(), d); Store.save(); U.toast('가져오기 완료!'); route(); } catch (err) { alert('올바른 백업 파일이 아니에요.'); } });
+  document.getElementById('sSync').addEventListener('click', async e => {
+    e.target.disabled = true;
+    try { await Cloud.push(true); U.toast('계정에 저장했어요'); } catch (ex) { U.toast('저장하지 못했어요: ' + Cloud.errorText(ex)); }
+    route();
   });
   document.getElementById('sReset').addEventListener('click', () => {
-    if (confirm('모든 학습 기록을 지울까요? 되돌릴 수 없어요.')) { localStorage.removeItem(Store.KEY); Store.load(); Store.save(); U.toast('초기화했어요'); go('#/'); }
+    if (confirm('내 계정의 모든 학습 기록을 지울까요? 모든 기기에서 지워지고 되돌릴 수 없어요.')) { localStorage.removeItem(Store.KEY); Store.load(); Store.save(); Cloud.push(true).catch(() => {}); U.toast('초기화했어요'); go('#/'); }
   });
 });
 
