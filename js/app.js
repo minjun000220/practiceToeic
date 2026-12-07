@@ -183,7 +183,7 @@ on('/do/:kind/:arg', (kind, arg) => {
     case 'day-vocab': return day('vocabTest', '단어 테스트', Plan.vocabTestSets(n), `#/do/day-listen/${n}`);
     case 'day-listen': return day('listen', '듣기 훈련', Plan.listenSets(n), `#/grammar/${Plan.info(n).grammar.id}?day=${n}`);
     case 'day-practice': return day('practice', '실전 문제', Plan.practiceSets(n), n < Plan.DAYS ? `#/day/${n + 1}` : '#/stats');
-    case 'p5': case 'p6': case 'p7': case 'p7set': case 'lc': return doPractice(kind, arg);
+    case 'p5': case 'p6': case 'p7': case 'p7set': case 'lc': case 'lcset': return doPractice(kind, arg);
     case 'vday': { // 단어장 Day별 테스트
       const rand = Math.random;
       const ws = U.shuffle(Vocab.byDay[n - 1].words);

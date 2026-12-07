@@ -7,7 +7,7 @@
  * ========================================================= */
 (function () {
   const SESSION_KEY = 'toeic-session-v2';               // 오프라인 실행용 마지막 로그인 정보
-  const CONTENT = ['grammar', 'vocab1', 'vocab2', 'vocab3', 'vocab4', 'vocab5', 'part6', 'part7', 'listening',
+  const CONTENT = ['grammar', 'vocab1', 'vocab2', 'vocab3', 'vocab4', 'vocab5', 'part5a', 'part5b', 'part5c', 'part5d', 'part6', 'part7', 'listening',
     'mock1', 'mock2', 'mock3', 'mock4', 'mock5', 'hard1', 'hard2', 'hard3'];
   const APP_JS = ['js/quiz.js', 'js/plan.js', 'js/bank.js', 'js/app.js', 'js/practice.js', 'js/accounts.js'];
 

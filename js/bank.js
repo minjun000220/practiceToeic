@@ -24,8 +24,17 @@ const Bank = {
     GRAMMAR.forEach(g => P5.byTopic[g.id].forEach((q, i) => { Object.assign(q, { lv: (LV_GRAMMAR[g.id] || [])[i] || 2, src: 'base', topic: g.id }); this.p5.push(q); }));
     RC.p6Sets().forEach((st, i) => this.p6.push(this.tag(st, LV_P6[i] || 2, 'base', PART6[i].title, PART6[i].type)));
     RC.p7Sets().forEach((st, i) => this.p7.push(this.tag(st, LV_P7[i] || 2, 'base')));
-    PART2.forEach((x, i) => this.p2.push(this.tag(RC.p2Set(i), ['평서문', '부정·부가 의문문', '선택 의문문'].includes(x[4]) ? 2 : 1, 'base')));
-    PART34.forEach((_, i) => this.p34.push(this.tag(RC.p34Set(i), LV_P34[i] || 1, 'base')));
+    // Part 5 유형별 추가 문제 (js/data/part5a~d.js) — 유형마다 기본 50문제
+    Object.entries(window.P5_EXTRA || {}).forEach(([t, arr]) => arr.forEach((x, i) => {
+      const id = `p5x-${t}-${i}`, [ch, a] = this.mix(id, x[1], x[2]);
+      this.p5.push({ id, cat: 'p5:' + t, tag: P5_TOPIC_NAME(t), q: x[0].replace('-------', '<span class="gap">&nbsp;</span>'),
+        choices: ch.map(U.esc), a, exp: x[3], lv: x[4] || 2, src: 'base', topic: t });
+    }));
+    PART2.forEach((x, i) => this.p2.push(Object.assign(this.tag(RC.p2Set(i), ['평서문', '부정·부가 의문문', '선택 의문문'].includes(x[4]) ? 2 : 1, 'base'), { part: 2, ptype: x[4], preview: x[0] })));
+    PART34.forEach((x, i) => {
+      const [p, t] = x.type.split(' · ');
+      this.p34.push(Object.assign(this.tag(RC.p34Set(i), LV_P34[i] || 1, 'base'), { part: p === 'Part 3' ? 3 : 4, ptype: p === 'Part 3' ? (t === '3인 대화' ? '3인 대화' : '2인 대화') : t === '투어 안내' ? '견학 안내' : t, preview: x.qs[0].q }));
+    });
     (window.MOCKS || []).forEach(m => this.addMock(m));
   },
   tag(st, lv, src, title, type) {
@@ -58,7 +67,7 @@ const Bank = {
     m.p7.forEach((x, i) => x.qs.forEach((y, k) => mixQ(`${m.id}-p7-${i}-${k}`, y, 1, 2)));
     m.p2.forEach((x, i) => {
       const [q, rs, a, exp, type, lv] = x, id = `${m.id}-p2-${i}`;
-      P.p2.push({ id, label: 'PART 2 · 질의응답', lv: lv || 1, src: m.id,
+      P.p2.push({ id, label: 'PART 2 · 질의응답', lv: lv || 1, src: m.id, part: 2, ptype: type || '기타', preview: q,
         audio: { label: 'Part 2 · 질문을 듣고 가장 알맞은 응답을 고르세요', lines: [{ text: q, voice: 0, pause: 900 }, ...rs.map((r, k) => ({ text: `${LBL[k]}. ${r}`, voice: 1, pause: 700 }))] },
         questions: [{ id, cat: 'lc:p2', tag: 'Part 2 · ' + (type || '응답'), q: '', choices: rs.map(U.esc), a, exp, lcHide: true, lv: lv || 1, src: m.id,
           script: `Q. ${U.esc(q)}<br>${rs.map((r, k) => `(${LBL[k]}) ${U.esc(r)}`).join('<br>')}` }] });
@@ -67,7 +76,8 @@ const Bank = {
       const id = `${m.id}-${part}-${i}`, lines = this.parseScript(x.s);
       const script = lines.map(l => (l.who === 'S' ? '' : `<b>${l.who}:</b> `) + U.esc(l.text)).join('<br>');
       const label = part === 'p3' ? 'PART 3 · 대화' : `PART 4 · ${x.t || '담화'}`;
-      P[part].push({ id, label, lv: x.lv || 2, src: m.id,
+      const ptype = part === 'p4' ? (x.t || '담화') : x.g ? '시각 자료 연계' : new Set(lines.map(l => l.who).filter(w => w !== 'S')).size > 2 ? '3인 대화' : '2인 대화';
+      P[part].push({ id, label, lv: x.lv || 2, src: m.id, part: part === 'p3' ? 3 : 4, ptype, preview: x.q[0][0],
         passages: x.g ? [{ type: '시각 자료', title: '', html: x.g }] : undefined,
         audio: { label: (part === 'p3' ? 'Part 3 · 대화' : 'Part 4 · ' + (x.t || '담화')) + '를 듣고 문제에 답하세요', lines: lines.map(l => ({ text: l.text, voice: SPK[l.who] ?? 0, pause: 450 })) },
         questions: x.q.map((y, k) => ({ id: `${id}-${k}`, cat: 'lc:p34', tag: part === 'p3' ? 'Part 3' : 'Part 4', q: y[0], choices: y[1].map(U.esc), a: y[2], exp: y[3], lv: x.lv || 2, src: m.id, script: k === 0 ? script : '' })) });
@@ -101,6 +111,8 @@ const Bank = {
     const withMock = opts.mock ?? Store.data.settings.mockInPractice !== false;
     let arr = this[part].filter(x => (withMock || x.src === 'base') && (!lv || x.lv === lv));
     if (part === 'p5' && opts.topic) arr = arr.filter(q => q.topic === opts.topic);
+    if (opts.part) arr = arr.filter(st => st.part === opts.part);
+    if (opts.ptype) arr = arr.filter(st => st.ptype === opts.ptype);
     if (part === 'p7' && opts.k) {
       arr = arr.map(st => ({ ...st, questions: st.questions.filter(q => q.k === opts.k) })).filter(st => st.questions.length);
     }
@@ -109,6 +121,12 @@ const Bank = {
   p5Sets(qs) { return qs.map(q => ({ questions: [{ ...q }] })); },
   count(part, opts) { return this.pool(part, opts).reduce((n, x) => n + (x.questions ? x.questions.length : 1), 0); },
   findSet(id) { return [...this.p6, ...this.p7, ...this.p2, ...this.p34].find(s => s.id === id); },
+  /** LC 파트의 유형별 세트 수 [[유형, 개수], ...] (많은 순) */
+  lcTypes(part, opts = {}) {
+    const c = {};
+    this.pool(part === 2 ? 'p2' : 'p34', { ...opts, part }).forEach(st => { c[st.ptype] = (c[st.ptype] || 0) + 1; });
+    return Object.entries(c).sort((a, b) => b[1] - a[1]);
+  },
 
   /* ----- 모의고사 구성 ----- */
   mockSets(mockId, section) {

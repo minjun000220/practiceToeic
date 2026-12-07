@@ -27,13 +27,21 @@ function doPractice(kind, arg) {
       if (!pool.length) return empty('#/part7');
       return Quiz.start({ title: 'Part 7 · ' + (t ? P7_TYPES[t].name : '랜덤 독해') + lvName, sets: U.sample(pool, t ? 6 : 3), backHref: '#/part7' });
     }
+    case 'lcset': {
+      const st = Bank.findSet(arg);
+      return st ? Quiz.start({ title: `Part ${st.part} · ${st.ptype}`, sets: [st], backHref: `#/listening/p${st.part}` }) : empty('#/listening');
+    }
     case 'p7set':
       return Quiz.start({ title: 'Part 7 독해', sets: [Bank.findSet(arg)], backHref: '#/part7' });
     case 'lc': {
-      if (arg === 'p2') { const p = Bank.pool('p2'); return p.length ? Quiz.start({ title: 'Part 2 · 질의응답 10문제' + lvName, sets: U.sample(p, 10), backHref: '#/listening' }) : empty('#/listening'); }
-      if (arg === 'p3' || arg === 'p4' || arg === 'p34') {
-        const p = Bank.pool('p34').filter(s => arg === 'p34' || (arg === 'p3' ? /PART 3|Part 3/.test(s.label || s.audio.label) : /PART 4|Part 4/.test(s.label || s.audio.label)));
-        return p.length ? Quiz.start({ title: (arg === 'p3' ? 'Part 3 · 대화' : arg === 'p4' ? 'Part 4 · 담화' : 'Part 3·4') + lvName, sets: U.sample(p, 4), backHref: '#/listening' }) : empty('#/listening');
+      // p2 · p3 · p4 (랜덤) 또는 p3~유형 (유형별)
+      const lm = /^p([234])(?:~(.+))?$/.exec(arg);
+      if (lm) {
+        const part = +lm[1], ptype = lm[2] || null;
+        const p = Bank.pool(part === 2 ? 'p2' : 'p34', { part, ptype });
+        const name = { 2: 'Part 2 · 질의응답', 3: 'Part 3 · 대화', 4: 'Part 4 · 담화' }[part] + (ptype ? ` · ${ptype}` : '');
+        const n = part === 2 ? 10 : 4;
+        return p.length ? Quiz.start({ title: `${name} ${Math.min(n, p.length)}${part === 2 ? '문제' : '세트'}${lvName}`, sets: U.sample(p, n), backHref: `#/listening/p${part}` }) : empty(`#/listening/p${part}`);
       }
       const pool = Vocab.learnedWords().length >= 10 ? Vocab.learnedWords() : Vocab.all.filter(w => w.day <= Math.max(5, Plan.current()));
       if (arg === 'word') return Quiz.start({ title: '단어 듣고 뜻 고르기', sets: U.sample(pool, 10).map(w => Gen.listenWord(w).set), backHref: '#/listening' });
@@ -91,29 +99,69 @@ on('/part7', () => {
 });
 
 /* ---------- 듣기 ---------- */
-on('/listening', () => {
-  const ok = TTS.supported;
-  const n3 = Bank.pool('p34').filter(s => /3/.test((s.label || s.audio.label).split('·')[0])).length;
-  const n4 = Bank.pool('p34').length - n3;
-  $app().innerHTML = `
-    ${header('🎧 듣기 훈련', '브라우저 음성 합성으로 원어민 발음을 들려줍니다. 미국·영국·호주 억양은 <a href="#/settings">설정</a>에서 바꿀 수 있어요.')}
-    ${ok ? '' : '<div class="card" style="border-color:var(--bad)">⚠️ 이 브라우저는 음성 재생을 지원하지 않아요. Chrome, Edge, Safari 최신 버전을 사용해 주세요.</div>'}
-    ${levelTabs()}
-    <div class="card" style="margin-bottom:14px"><div class="row"><b>🔊 소리 테스트</b><button class="btn sm" data-say="Welcome to the TOEIC listening practice. Can you hear me clearly?">재생</button><span class="small muted">소리가 안 들리면 기기 볼륨과 설정의 음성을 확인하세요.</span></div></div>
-    <div class="grid grid-2">
-      <a class="tile" href="#/do/lc/p2"><div class="t-icon">💬</div><div class="t-title">Part 2 · 질의응답 (${Bank.count('p2')}문제 중 10)</div><div class="t-desc">질문과 보기 3개를 듣고 고르기. 보기 문장은 답한 후에 공개돼요.</div><div style="margin-top:6px">${accBadge(statOf('lc:p2'))}</div></a>
-      <a class="tile" href="#/do/lc/p3"><div class="t-icon">👥</div><div class="t-title">Part 3 · 대화 (${n3}세트 중 4)</div><div class="t-desc">2~3인 대화를 듣고 3문제씩</div><div style="margin-top:6px">${accBadge(statOf('lc:p34'))}</div></a>
-      <a class="tile" href="#/do/lc/p4"><div class="t-icon">📢</div><div class="t-title">Part 4 · 담화 (${n4}세트 중 4)</div><div class="t-desc">안내 방송 · 전화 메시지 · 회의 · 광고를 듣고 3문제씩</div></a>
-      <a class="tile" href="#/do/lc/word"><div class="t-icon">👂</div><div class="t-title">단어 듣고 뜻 고르기 (10문제)</div><div class="t-desc">외운 단어의 발음을 귀로 확인</div><div style="margin-top:6px">${accBadge(statOf('lc:word'))}</div></a>
-      <a class="tile" href="#/do/lc/dict"><div class="t-icon">✍️</div><div class="t-title">예문 받아쓰기 (5문장)</div><div class="t-desc">들리는 문장을 그대로 입력 → 틀린 단어 표시</div><div style="margin-top:6px">${accBadge(statOf('lc:dict'))}</div></a>
-    </div>
-    <h2>Part 2 질문 유형별 공략</h2>
-    <div class="concept"><ul>
-      <li><b>의문사 의문문</b>(Who/When/Where/Why/How/What): 첫 단어(의문사)를 절대 놓치지 마세요. <b>Yes/No로 시작하는 보기는 오답!</b></li>
+const LC_PARTS = {
+  2: { icon: '💬', name: 'Part 2 · 질의응답', desc: '질문을 듣고 알맞은 응답 고르기 (보기 3개). 보기 문장은 답한 뒤에 공개돼요.', unit: '문제', stat: 'lc:p2' },
+  3: { icon: '👥', name: 'Part 3 · 대화', desc: '2~3인 대화를 듣고 3문제씩. 시각 자료 연계 문제 포함', unit: '세트', stat: 'lc:p34' },
+  4: { icon: '📢', name: 'Part 4 · 담화', desc: '안내 방송 · 전화 메시지 · 회의 · 광고 · 뉴스를 듣고 3문제씩', unit: '세트', stat: 'lc:p34' },
+};
+const LC_TIPS = {
+  2: `<li><b>의문사 의문문</b>(Who/When/Where/Why/How/What): 첫 단어(의문사)를 절대 놓치지 마세요. <b>Yes/No로 시작하는 보기는 오답!</b></li>
       <li><b>제안·요청</b>(Why don't we ~ / Could you ~ / Would you mind ~): Sure, Of course, That sounds good / 거절 + 이유</li>
       <li><b>선택 의문문</b>(A or B): 둘 중 하나, 둘 다, 제3의 선택이 정답. Yes/No 불가</li>
       <li><b>간접 응답</b>이 정답인 경우가 많아요: "아직 결정 안 됐어요", "~에게 물어보세요", "이메일 못 받으셨어요?"</li>
-      <li><b>함정</b>: 질문 단어 반복·유사 발음(launch/lunch)·다의어(order, book, left) 보기는 대부분 오답</li></ul></div>`;
+      <li><b>함정</b>: 질문 단어 반복·유사 발음(launch/lunch)·다의어(order, book, left) 보기는 대부분 오답</li>`,
+  3: `<li>음성이 나오기 전에 <b>문제 3개를 먼저 읽고</b> 무엇을 들을지 정하세요.</li>
+      <li>문제 순서 = 대화 순서. 첫 문제(장소·직업·주제)는 <b>대화 첫 1~2문장</b>에 답이 있어요.</li>
+      <li>마지막 문제(다음에 할 일)는 <b>마지막 말</b>의 I'll ~ / Let me ~ / Why don't you ~ 를 노리세요.</li>
+      <li><b>시각 자료</b> 문제는 보기에 없는 쪽 정보(가격·시간·층수)를 들으며 표와 맞춰 보세요.</li>`,
+  4: `<li>담화 종류(안내 방송·전화 메시지·광고·뉴스)마다 <b>정해진 흐름</b>이 있어요: 인사·소개 → 핵심 내용 → 요청·다음 일정.</li>
+      <li>전화 메시지: 누가, 왜 전화했는지 → 요청 사항(Please call me back ~)</li>
+      <li>광고: 상품 → 장점 → 할인·혜택 기간 → 연락 방법</li>
+      <li>"화자의 의도" 문제는 인용문의 <b>앞뒤 문맥</b>으로 판단하세요.</li>`,
+};
+
+on('/listening', () => {
+  const ok = TTS.supported;
+  const cnt = part => Bank.pool(part === 2 ? 'p2' : 'p34', { part }).length;
+  $app().innerHTML = `
+    ${header('🎧 듣기 훈련', '파트를 골라 유형별로 연습하세요. 미국·영국·호주 억양은 <a href="#/settings">설정</a>에서 바꿀 수 있어요.')}
+    ${ok ? '' : '<div class="card" style="border-color:var(--bad)">⚠️ 이 브라우저는 음성 재생을 지원하지 않아요. Chrome, Edge, Safari 최신 버전을 사용해 주세요.</div>'}
+    ${levelTabs()}
+    <div class="card" style="margin-bottom:14px"><div class="row"><b>🔊 소리 테스트</b><button class="btn sm" data-say="Welcome to the TOEIC listening practice. Can you hear me clearly?">재생</button><span class="small muted">소리가 안 들리면 기기 볼륨과 설정의 음성을 확인하세요.</span></div></div>
+    <h2>파트별 연습</h2>
+    <div class="grid grid-3">${[2, 3, 4].map(p => { const P = LC_PARTS[p]; return `
+      <a class="tile" href="#/listening/p${p}"><div class="row"><span class="t-icon">${P.icon}</span><span class="spacer"></span>${accBadge(statOf(P.stat))}</div>
+        <div class="t-title">${P.name}</div><div class="t-desc">${P.desc}</div>
+        <div class="small" style="margin-top:6px"><b>${cnt(p)}</b>${P.unit} · 유형 ${Bank.lcTypes(p).length}개 →</div></a>`; }).join('')}</div>
+    <h2>기초 듣기</h2>
+    <div class="grid grid-2">
+      <a class="tile" href="#/do/lc/word"><div class="t-icon">👂</div><div class="t-title">단어 듣고 뜻 고르기 (10문제)</div><div class="t-desc">외운 단어의 발음을 귀로 확인</div><div style="margin-top:6px">${accBadge(statOf('lc:word'))}</div></a>
+      <a class="tile" href="#/do/lc/dict"><div class="t-icon">✍️</div><div class="t-title">예문 받아쓰기 (5문장)</div><div class="t-desc">들리는 문장을 그대로 입력 → 틀린 단어 표시</div><div style="margin-top:6px">${accBadge(statOf('lc:dict'))}</div></a>
+    </div>`;
+  bindLevelTabs();
+});
+
+on('/listening/p:part', partArg => {
+  const part = +partArg, P = LC_PARTS[part];
+  if (!P) return go('#/listening');
+  const pool = Bank.pool(part === 2 ? 'p2' : 'p34', { part });
+  const types = Bank.lcTypes(part);
+  const n = part === 2 ? 10 : 4;
+  const q = part === 2 ? pool.length : pool.reduce((s, st) => s + st.questions.length, 0);
+  $app().innerHTML = `
+    ${header(`${P.icon} ${P.name}`, `${P.desc} · 현재 난이도 <b>${pool.length}${P.unit}${part === 2 ? '' : ` (${q}문제)`}</b>`, '<a href="#/listening">← 듣기 훈련</a>')}
+    <div class="tabs" style="margin-top:0">${[2, 3, 4].map(p => `<a class="tab ${p === part ? 'active' : ''}" href="#/listening/p${p}">${LC_PARTS[p].name.split(' · ')[0]}</a>`).join('')}</div>
+    ${levelTabs()}
+    <div class="row" style="margin-bottom:14px"><a class="btn primary" href="#/do/lc/p${part}">🎲 랜덤 ${n}${P.unit} 풀기</a>${accBadge(statOf(P.stat))}</div>
+    <h2>유형별</h2>
+    ${types.length ? `<div class="grid grid-3">${types.map(([t, c]) => `
+      <a class="tile" href="#/do/lc/p${part}~${encodeURIComponent(t)}"><div class="t-title">${U.esc(t)}</div><div class="t-desc">${c}${P.unit}${c > n ? ` 중 ${n}${P.unit} 랜덤` : ''}</div></a>`).join('')}</div>` : '<div class="empty">이 난이도에는 문제가 없어요.</div>'}
+    ${part === 2 ? '' : `<h2>세트 목록 <span class="small muted">(${pool.length}${P.unit})</span></h2>
+    <div class="grid grid-2">${pool.map(st => `<a class="tile" href="#/do/lcset/${encodeURIComponent(st.id)}">
+      <div class="row"><span class="badge blue">${U.esc(st.ptype)}</span>${lvBadge(st.lv)}<span class="spacer"></span><span class="small muted">${U.esc(srcName(st.src))}</span></div>
+      <div class="t-desc" style="margin-top:6px">Q. ${U.esc(st.preview || '')}</div></a>`).join('')}</div>`}
+    <h2>공략 포인트</h2>
+    <div class="concept"><ul>${LC_TIPS[part]}</ul></div>`;
   bindLevelTabs();
 });
 
