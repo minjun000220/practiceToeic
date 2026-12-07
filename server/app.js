@@ -1,0 +1,287 @@
+// TOEIC 연습실 API (Express)
+//  - 아이디/비밀번호 회원가입·로그인 (JWT 를 httpOnly 쿠키에 저장)
+//  - 학생 → 강사 친구 요청, 강사 수락/거절
+//  - 학습 기록 동기화, 강사의 학생 진도 조회
+//  - 회원 전용 학습 콘텐츠(js/data/*.js) 제공: 로그인하지 않으면 받을 수 없다.
+import express from 'express';
+import cookieParser from 'cookie-parser';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { getDb, DATA_DIR, DATABASE_URL } from './db.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const CONTENT_DIR = path.resolve(__dirname, '../js/data');
+
+// JWT 비밀키
+//  1) JWT_SECRET 환경변수 (권장)
+//  2) Postgres 사용 시: DB 접속 주소에서 파생 (서버리스라 파일 저장 불가)
+//  3) 로컬 SQLite: data 폴더에 한 번 만들어 저장
+function loadSecret() {
+  if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
+  if (DATABASE_URL) return crypto.createHash('sha256').update(`toeic-practice:${DATABASE_URL}`).digest('hex');
+  const file = path.join(DATA_DIR, '.jwt_secret');
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8');
+  const s = crypto.randomBytes(48).toString('hex');
+  fs.writeFileSync(file, s, { mode: 0o600 });
+  return s;
+}
+const SECRET = loadSecret();
+const COOKIE = 'toeic_token';
+
+export const app = express();
+app.set('trust proxy', 1);
+app.use(express.json({ limit: '4mb' }));
+app.use(cookieParser());
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+// 모든 라우트는 async: 에러를 Express 에러 핸들러로 넘긴다.
+const routes = express.Router();
+for (const m of ['get', 'post', 'put', 'patch', 'delete']) {
+  const orig = routes[m].bind(routes);
+  routes[m] = (p, ...handlers) =>
+    orig(p, ...handlers.map((h) => (req, res, next) => Promise.resolve(h(req, res, next)).catch(next)));
+}
+
+// API 응답은 브라우저·CDN 에 캐시하지 않는다.
+app.use('/api', (_req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
+
+// 요청마다 DB 준비
+app.use('/api', async (req, _res, next) => {
+  try {
+    req.db = await getDb();
+    next();
+  } catch (e) {
+    console.error('DB 연결 실패:', e);
+    next(new HttpError(503, '데이터베이스에 연결하지 못했어요. 서버 설정(DATABASE_URL)을 확인해 주세요.'));
+  }
+});
+
+const publicUser = (u) => u && { id: u.id, role: u.role, username: u.username, name: u.name };
+const str = (v, max = 20000) => (typeof v === 'string' ? v.slice(0, max) : '');
+const parse = (s) => { try { return JSON.parse(s); } catch { return null; } };
+
+function setSession(req, res, user) {
+  const token = jwt.sign({ uid: user.id }, SECRET, { expiresIn: '30d' });
+  res.cookie(COOKIE, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: req.secure,
+    maxAge: 30 * 24 * 3600 * 1000,
+    path: '/',
+  });
+}
+
+async function currentUser(req) {
+  const token = req.cookies[COOKIE];
+  if (!token) return null;
+  try {
+    const { uid } = jwt.verify(token, SECRET);
+    return (await req.db.get('SELECT * FROM users WHERE id = ?', uid)) || null;
+  } catch {
+    return null;
+  }
+}
+
+async function auth(req, _res, next) {
+  const user = await currentUser(req);
+  if (!user) throw new HttpError(401, '로그인이 필요해요.');
+  req.user = user;
+  next();
+}
+
+function teacherOnly(req, _res, next) {
+  if (req.user.role !== 'teacher') throw new HttpError(403, '강사만 할 수 있어요.');
+  next();
+}
+
+// ---------- 회원 ----------
+routes.post('/auth/signup', async (req, res) => {
+  const role = req.body.role === 'teacher' ? 'teacher' : 'student';
+  const username = str(req.body.username, 40).trim();
+  const name = str(req.body.name, 40).trim();
+  const password = str(req.body.password, 200);
+  if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) throw new HttpError(400, '아이디는 영문/숫자 3~30자로 입력해 주세요.');
+  if (!name) throw new HttpError(400, '이름을 입력해 주세요.');
+  if (password.length < 6) throw new HttpError(400, '비밀번호는 6자 이상이어야 해요.');
+  if (await req.db.get('SELECT 1 AS x FROM users WHERE lower(username) = lower(?)', username)) {
+    throw new HttpError(409, '이미 사용 중인 아이디예요.');
+  }
+  const hash = await bcrypt.hash(password, 10);
+  const user = await req.db.get(
+    'INSERT INTO users (role, username, password_hash, name) VALUES (?, ?, ?, ?) RETURNING *',
+    role, username, hash, name,
+  );
+  setSession(req, res, user);
+  res.json({ user: publicUser(user) });
+});
+
+routes.post('/auth/login', async (req, res) => {
+  const user = await req.db.get('SELECT * FROM users WHERE lower(username) = lower(?)', str(req.body.username, 40).trim());
+  if (!user || !(await bcrypt.compare(str(req.body.password, 200), user.password_hash))) {
+    throw new HttpError(401, '아이디 또는 비밀번호가 올바르지 않아요.');
+  }
+  setSession(req, res, user);
+  res.json({ user: publicUser(user) });
+});
+
+routes.post('/auth/logout', async (_req, res) => {
+  res.clearCookie(COOKIE, { path: '/' });
+  res.json({ ok: true });
+});
+
+routes.get('/auth/me', async (req, res) => {
+  res.json({ user: publicUser(await currentUser(req)) || null });
+});
+
+routes.patch('/auth/me', auth, async (req, res) => {
+  const name = str(req.body.name, 40).trim();
+  if (!name) throw new HttpError(400, '이름을 입력해 주세요.');
+  await req.db.run('UPDATE users SET name = ? WHERE id = ?', name, req.user.id);
+  res.json({ user: publicUser({ ...req.user, name }) });
+});
+
+routes.post('/auth/password', auth, async (req, res) => {
+  const next = str(req.body.next, 200);
+  if (!(await bcrypt.compare(str(req.body.current, 200), req.user.password_hash))) throw new HttpError(400, '현재 비밀번호가 맞지 않아요.');
+  if (next.length < 6) throw new HttpError(400, '새 비밀번호는 6자 이상이어야 해요.');
+  await req.db.run('UPDATE users SET password_hash = ? WHERE id = ?', await bcrypt.hash(next, 10), req.user.id);
+  res.json({ ok: true });
+});
+
+// ---------- 친구 요청 (학생 → 강사) ----------
+routes.get('/links', auth, async (req, res) => {
+  const u = req.user;
+  const rows =
+    u.role === 'teacher'
+      ? await req.db.all(`
+          SELECT l.id, l.status, l.message, l.created_at, l.accepted_at, l.student_id, l.teacher_id,
+                 s.name AS other_name, s.username AS other_username, d.summary, d.updated_at AS synced_at
+          FROM links l JOIN users s ON s.id = l.student_id
+          LEFT JOIN userdata d ON d.user_id = l.student_id
+          WHERE l.teacher_id = ? AND l.status <> 'rejected'
+          ORDER BY CASE WHEN l.status = 'pending' THEN 0 ELSE 1 END, s.name`, u.id)
+      : await req.db.all(`
+          SELECT l.id, l.status, l.message, l.created_at, l.accepted_at, l.student_id, l.teacher_id,
+                 t.name AS other_name, t.username AS other_username
+          FROM links l JOIN users t ON t.id = l.teacher_id
+          WHERE l.student_id = ?
+          ORDER BY l.created_at DESC`, u.id);
+  for (const r of rows) {
+    // 수락한 학생의 진도만 강사에게 보여 준다.
+    if ('summary' in r) r.summary = r.status === 'accepted' ? parse(r.summary) : null;
+  }
+  res.json({ links: rows });
+});
+
+routes.post('/links', auth, async (req, res) => {
+  if (req.user.role !== 'student') throw new HttpError(403, '학생 계정만 강사에게 요청할 수 있어요.');
+  const teacher = await req.db.get(
+    "SELECT * FROM users WHERE lower(username) = lower(?) AND role = 'teacher'",
+    str(req.body.teacherUsername, 40).trim().replace(/^@/, ''),
+  );
+  if (!teacher) throw new HttpError(404, '해당 아이디의 강사를 찾을 수 없어요. 아이디를 다시 확인해 주세요.');
+  const existing = await req.db.get('SELECT * FROM links WHERE teacher_id = ? AND student_id = ?', teacher.id, req.user.id);
+  const message = str(req.body.message, 200);
+  if (existing) {
+    if (existing.status === 'accepted') throw new HttpError(409, '이미 연결된 강사예요.');
+    await req.db.run("UPDATE links SET status = 'pending', message = ?, created_at = CURRENT_TIMESTAMP WHERE id = ?", message, existing.id);
+  } else {
+    await req.db.run('INSERT INTO links (teacher_id, student_id, message) VALUES (?, ?, ?)', teacher.id, req.user.id, message);
+  }
+  res.json({ ok: true, teacher: { name: teacher.name, username: teacher.username } });
+});
+
+routes.post('/links/:id/:action(accept|reject)', auth, teacherOnly, async (req, res) => {
+  const link = await req.db.get('SELECT * FROM links WHERE id = ? AND teacher_id = ?', Number(req.params.id) || 0, req.user.id);
+  if (!link) throw new HttpError(404, '요청을 찾을 수 없어요.');
+  if (req.params.action === 'accept') {
+    await req.db.run("UPDATE links SET status = 'accepted', accepted_at = CURRENT_TIMESTAMP WHERE id = ?", link.id);
+  } else {
+    await req.db.run("UPDATE links SET status = 'rejected' WHERE id = ?", link.id);
+  }
+  res.json({ ok: true });
+});
+
+routes.delete('/links/:id', auth, async (req, res) => {
+  const link = await req.db.get('SELECT * FROM links WHERE id = ?', Number(req.params.id) || 0);
+  if (!link || (link.teacher_id !== req.user.id && link.student_id !== req.user.id)) throw new HttpError(404, '연결을 찾을 수 없어요.');
+  await req.db.run('DELETE FROM links WHERE id = ?', link.id);
+  res.json({ ok: true });
+});
+
+// ---------- 학습 기록 동기화 ----------
+routes.get('/data', auth, async (req, res) => {
+  const row = await req.db.get('SELECT data, client_updated FROM userdata WHERE user_id = ?', req.user.id);
+  res.json({ data: row ? parse(row.data) : null, updatedAt: row ? Number(row.client_updated) : 0 });
+});
+
+routes.put('/data', auth, async (req, res) => {
+  const data = req.body.data && typeof req.body.data === 'object' ? JSON.stringify(req.body.data) : null;
+  if (!data) throw new HttpError(400, '저장할 기록이 없어요.');
+  const summary = JSON.stringify(req.body.summary && typeof req.body.summary === 'object' ? req.body.summary : {});
+  const at = Math.max(0, Math.floor(Number(req.body.updatedAt) || Date.now()));
+  await req.db.run(
+    `INSERT INTO userdata (user_id, data, summary, client_updated, updated_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+     ON CONFLICT (user_id) DO UPDATE SET data = excluded.data, summary = excluded.summary,
+       client_updated = excluded.client_updated, updated_at = CURRENT_TIMESTAMP`,
+    req.user.id, data, summary, at,
+  );
+  res.json({ ok: true });
+});
+
+// 강사: 수락한 학생의 진도 요약
+routes.get('/students/:id/progress', auth, teacherOnly, async (req, res) => {
+  const sid = Number(req.params.id) || 0;
+  const link = await req.db.get("SELECT id FROM links WHERE teacher_id = ? AND student_id = ? AND status = 'accepted'", req.user.id, sid);
+  if (!link) throw new HttpError(404, '연결된 학생이 아니에요.');
+  const [student, row] = await Promise.all([
+    req.db.get('SELECT * FROM users WHERE id = ?', sid),
+    req.db.get('SELECT summary, updated_at FROM userdata WHERE user_id = ?', sid),
+  ]);
+  const summary = row ? parse(row.summary) : null;
+  res.json({ student: publicUser(student), linkId: link.id, progress: summary && Object.keys(summary).length ? { ...summary, syncedAt: row.updated_at } : null });
+});
+
+// ---------- 회원 전용 학습 콘텐츠 ----------
+const contentCache = new Map();
+routes.get('/content/:name', auth, async (req, res) => {
+  const m = /^([a-z0-9]+)\.js$/.exec(req.params.name);
+  if (!m) throw new HttpError(404, 'Not found');
+  let body = contentCache.get(m[1]);
+  if (body === undefined) {
+    try { body = fs.readFileSync(path.join(CONTENT_DIR, `${m[1]}.js`), 'utf8'); } catch { body = null; }
+    contentCache.set(m[1], body);
+  }
+  if (body == null) throw new HttpError(404, 'Not found');
+  res.type('application/javascript').send(body);
+});
+
+routes.get('/health', async (req, res) => {
+  await req.db.get('SELECT 1 AS x');
+  res.json({ ok: true, db: req.db.kind });
+});
+
+app.use('/api', routes);
+app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
+
+app.use((err, _req, res, _next) => {
+  const status = err.status || (err.type === 'entity.too.large' ? 413 : 500);
+  if (status >= 500) console.error(err);
+  res.status(status).json({ error: status === 500 ? '서버 오류가 발생했어요.' : status === 413 ? '기록이 너무 커서 저장하지 못했어요.' : err.message });
+});
+
+export default app;

@@ -23,7 +23,7 @@ const AppInstall = {
     if (/Line\//i.test(ua)) return '라인';
     return '';
   },
-  siteUrl() { return location.origin + location.pathname; },
+  siteUrl() { return location.origin + '/'; },
 
   /** 설치 버튼: 바로 설치 가능하면 설치 창, 아니면 안내 페이지 */
   async install() {
@@ -35,18 +35,18 @@ const AppInstall = {
       this.refresh();
       return;
     }
-    go('#/app');
+    location.hash = '#/app';
   },
   /** 상단 버튼 표시 여부 (로그인 후 이름 옆) */
   refresh() {
     const btn = document.getElementById('appBtn');
     if (!btn) return;
-    const loggedIn = !window.Cloud || !Cloud.enabled || (Cloud.user && Cloud.profile);
+    const loggedIn = !!(window.Cloud && Cloud.user && Cloud.profile);
     btn.hidden = this.isStandalone() || this.installed || !loggedIn;
   },
 };
 
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); AppInstall.prompt = e; AppInstall.refresh(); if (location.hash === '#/app') route(); });
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); AppInstall.prompt = e; AppInstall.refresh(); if (location.hash === '#/app' && typeof route === 'function') route(); });
 window.addEventListener('appinstalled', () => { AppInstall.installed = true; AppInstall.prompt = null; AppInstall.refresh(); U.toast('📱 앱이 설치됐어요! 홈 화면에서 열어 보세요'); });
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
@@ -64,10 +64,10 @@ function qrSvg(text) {
   return q.createSvgTag({ cellSize: 5, margin: 2, scalable: true, alt: '앱 주소 QR 코드' });
 }
 
-on('/app', () => {
-  // 로그인 전에도 볼 수 있는 페이지 (로그인 화면의 링크)
-  const guest = window.Cloud && Cloud.enabled && !(Cloud.user && Cloud.profile);
+/** 로그인 전(시작 페이지의 링크)에도 볼 수 있는 페이지. 로그인 후에는 accounts.js 가 #/app 라우트로 등록 */
+function renderAppPage(guest) {
   document.body.classList.toggle('auth-only', !!guest);
+  const $app = () => document.getElementById('app');
   const A = AppInstall, pf = A.platform(), url = A.siteUrl(), inApp = A.inAppBrowser();
   const secure = location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname);
   const step = (icon, title, items, key) => `
@@ -153,4 +153,4 @@ on('/app', () => {
     catch { const r = document.createRange(); r.selectNodeContents(document.getElementById('appUrl')); getSelection().removeAllRanges(); getSelection().addRange(r); U.toast('링크를 선택했어요 — 복사해 주세요'); }
   });
   document.getElementById('appShare')?.addEventListener('click', () => navigator.share({ title: 'TOEIC 연습실', text: '100일 토익 연습 앱', url }).catch(() => {}));
-});
+}

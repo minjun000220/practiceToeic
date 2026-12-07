@@ -1,173 +1,262 @@
 /* =========================================================
- * cloud.js — Firebase 로그인 · 강사/학생 연결 · 동기화
- * (ES 모듈. FIREBASE_CONFIG가 없으면 아무것도 하지 않음)
+ * cloud.js — 회원 로그인 · 시작 페이지 · 회원 전용 콘텐츠 불러오기 · 동기화
+ *
+ * 로그인 전에는 이 파일과 core.js · pwa.js 만 실행된다.
+ * 학습 콘텐츠(문법·단어·문제)는 서버(/api/content)가 로그인한 회원에게만 내려주고,
+ * 앱 화면 스크립트도 로그인한 뒤에 불러온다.
  * ========================================================= */
-const cfg = window.FIREBASE_CONFIG;
-const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
-const Cloud = window.Cloud;
+(function () {
+  const SESSION_KEY = 'toeic-session';               // 오프라인 실행용 마지막 로그인 정보
+  const CONTENT = ['grammar', 'vocab1', 'vocab2', 'vocab3', 'vocab4', 'vocab5', 'part6', 'part7', 'listening',
+    'mock1', 'mock2', 'mock3', 'mock4', 'mock5', 'hard1', 'hard2', 'hard3'];
+  const APP_JS = ['js/quiz.js', 'js/plan.js', 'js/bank.js', 'js/app.js', 'js/practice.js', 'js/accounts.js'];
 
-const ERR = {
-  'auth/invalid-email': '이메일 형식이 올바르지 않아요.',
-  'auth/missing-password': '비밀번호를 입력해 주세요.',
-  'auth/weak-password': '비밀번호는 6자 이상이어야 해요.',
-  'auth/email-already-in-use': '이미 가입된 이메일이에요. 로그인해 주세요.',
-  'auth/invalid-credential': '이메일 또는 비밀번호가 맞지 않아요.',
-  'auth/wrong-password': '이메일 또는 비밀번호가 맞지 않아요.',
-  'auth/user-not-found': '가입되지 않은 이메일이에요.',
-  'auth/too-many-requests': '시도가 너무 많아요. 잠시 후 다시 해 주세요.',
-  'auth/popup-closed-by-user': '로그인 창이 닫혔어요.',
-  'auth/unauthorized-domain': '이 주소는 Firebase 승인 도메인에 등록되지 않았어요. (README 참고)',
-  'auth/network-request-failed': '네트워크 연결을 확인해 주세요.',
-  'permission-denied': '권한이 없어요.',
-};
-const msg = e => ERR[e && e.code] || (e && e.message) || String(e);
+  const appEl = () => document.getElementById('app');
+  const esc = s => U.esc(s);
+  let pushTimer = null, appLoaded = false;
 
-async function init() {
-  const [{ initializeApp }, A, F] = await Promise.all([
-    import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js'), import(SDK + 'firebase-firestore.js'),
-  ]);
-  const app = initializeApp(cfg);
-  const auth = A.getAuth(app);
-  const db = F.getFirestore(app);
-  if (cfg.useEmulator) {
-    A.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-    F.connectFirestoreEmulator(db, '127.0.0.1', 8080);
-  }
-  const d = (...p) => F.doc(db, ...p);
-  let signingUp = false, pushTimer = null;
-
-  const emit = () => window.dispatchEvent(new Event('cloud-auth'));
-
-  async function afterProfile() {
-    const uid = Cloud.user.uid;
-    Store.useUser(uid);
-    // 클라우드 기록과 이 기기 기록 중 최신 것을 사용
-    try {
-      const snap = await F.getDoc(d('userdata', uid));
-      const remote = snap.exists() ? snap.data() : null;
-      const localAt = Store.data.updatedAt || 0;
-      if (remote && remote.json && (remote.updatedAt || 0) > localAt) {
-        Store.replace(JSON.parse(remote.json));
-      } else if (localAt) {
-        await Cloud.push(true);
-      }
-    } catch (e) { console.warn('sync', e); }
-    await Cloud.loadLinks();
+  async function api(method, url, body) {
+    const res = await fetch(url, {
+      method,
+      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      credentials: 'same-origin',
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data) {
+      const err = new Error((data && data.error) || (res.status === 404 ? '로그인 서버(API)를 찾을 수 없어요.' : `요청 실패 (${res.status})`));
+      err.status = res.status;
+      throw err;
+    }
+    return data;
   }
 
-  Object.assign(Cloud, {
-    ready: true,
-    errorText: msg,
+  /* ---------- 링크(친구) 모양을 화면에서 쓰기 좋게 ---------- */
+  function mapLink(l) {
+    const teacherView = Cloud.profile.role === 'teacher';
+    return {
+      id: l.id, status: l.status, message: l.message || '',
+      instructorName: teacherView ? Cloud.profile.name : l.other_name,
+      instructorUsername: teacherView ? Cloud.profile.username : l.other_username,
+      studentName: teacherView ? l.other_name : Cloud.profile.name,
+      studentUsername: teacherView ? l.other_username : Cloud.profile.username,
+      studentUid: String(l.student_id),
+      summary: l.summary || null, syncedAt: l.synced_at || null,
+    };
+  }
+  const saveSession = () => {
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify({ user: { id: Cloud.user.id, ...Cloud.profile }, links: Cloud.links })); } catch (e) { /* 저장 공간 부족 */ }
+  };
 
-    async signIn(email, pw) { await A.signInWithEmailAndPassword(auth, email.trim(), pw); },
-    async signUp(email, pw, name, role) {
-      signingUp = true;
-      try {
-        const cred = await A.createUserWithEmailAndPassword(auth, email.trim(), pw);
-        Cloud.user = cred.user;
-        await Cloud.createProfile(name, role);
-      } finally { signingUp = false; }
-      emit();
-    },
-    async google() { await A.signInWithPopup(auth, new A.GoogleAuthProvider()); },
-    async resetPassword(email) { await A.sendPasswordResetEmail(auth, email.trim()); },
+  const Cloud = window.Cloud = {
+    enabled: true, ready: true, authKnown: false, offline: false,
+    user: null, profile: null, links: [], lastPush: null, initError: '',
+    errorText: e => (e && e.message) || String(e),
+
+    async signIn(username, password) { await Cloud.afterLogin((await api('POST', '/api/auth/login', { username, password })).user, true); },
+    async signUp(form) { await Cloud.afterLogin((await api('POST', '/api/auth/signup', form)).user, true); },
     async signOut() {
       await Cloud.push(true).catch(() => {});
-      Store.useUser(null);
-      await A.signOut(auth);
-    },
-
-    /** 프로필 생성 (강사는 친구 코드도 발급) */
-    async createProfile(name, role) {
-      const u = Cloud.user;
-      const profile = { name: name.trim().slice(0, 40), role, email: u.email || '', createdAt: F.serverTimestamp() };
-      await F.setDoc(d('users', u.uid), profile);
-      if (role === 'instructor') {
-        const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-        for (let tries = 0; tries < 8; tries++) {
-          const code = Array.from({ length: 6 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join('');
-          try {
-            await F.setDoc(d('codes', code), { uid: u.uid, name: profile.name });
-            profile.code = code;
-            await F.updateDoc(d('users', u.uid), { code });
-            break;
-          } catch (e) { if (tries === 7) throw e; } // 이미 있는 코드면 다시 생성
+      await api('POST', '/api/auth/logout').catch(() => {});
+      localStorage.removeItem(SESSION_KEY);
+      // 이 기기에 캐시된 회원 전용 콘텐츠 지우기
+      try {
+        for (const k of await caches.keys()) {
+          const c = await caches.open(k);
+          for (const r of await c.keys()) if (new URL(r.url).pathname.startsWith('/api/')) await c.delete(r);
         }
-      }
-      Cloud.profile = profile;
-      await afterProfile();
+      } catch (e) { /* caches 미지원 */ }
+      location.replace(location.pathname);
     },
-    async completeProfile(name, role) { await Cloud.createProfile(name, role); emit(); },
     async updateName(name) {
-      await F.updateDoc(d('users', Cloud.user.uid), { name: name.trim().slice(0, 40) });
-      Cloud.profile.name = name.trim().slice(0, 40);
-      Cloud.push(true);
+      const d = await api('PATCH', '/api/auth/me', { name });
+      Cloud.profile.name = d.user.name; saveSession();
+      Cloud.push(true).catch(() => {});
     },
+    async changePassword(current, next) { await api('POST', '/api/auth/password', { current, next }); },
 
     /* ----- 강사 ↔ 학생 연결 ----- */
     async loadLinks() {
-      const field = Cloud.profile.role === 'instructor' ? 'instructorUid' : 'studentUid';
-      const qs = await F.getDocs(F.query(F.collection(db, 'links'), F.where(field, '==', Cloud.user.uid)));
-      Cloud.links = qs.docs.map(x => ({ id: x.id, ...x.data() }));
+      Cloud.links = (await api('GET', '/api/links')).links.map(mapLink);
+      saveSession();
       return Cloud.links;
     },
-    async requestInstructor(codeRaw) {
-      const code = String(codeRaw || '').trim().toUpperCase();
-      if (!/^[A-Z0-9]{6}$/.test(code)) throw new Error('강사 코드는 영문·숫자 6자리예요.');
-      const c = await F.getDoc(d('codes', code));
-      if (!c.exists()) throw new Error('해당 코드의 강사를 찾을 수 없어요. 코드를 다시 확인해 주세요.');
-      const inst = c.data();
-      const id = Cloud.user.uid + '_' + inst.uid;
-      if (Cloud.links.some(l => l.id === id)) throw new Error(`이미 ${inst.name} 강사님께 요청했어요.`);
-      await F.setDoc(d('links', id), {
-        studentUid: Cloud.user.uid, instructorUid: inst.uid,
-        studentName: Cloud.profile.name, studentEmail: Cloud.user.email || '',
-        instructorName: inst.name, status: 'pending', createdAt: F.serverTimestamp(),
-      });
+    async requestInstructor(username, message = '') {
+      const u = String(username || '').trim().replace(/^@/, '');
+      if (!u) throw new Error('강사님 아이디를 입력해 주세요.');
+      const d = await api('POST', '/api/links', { teacherUsername: u, message });
       await Cloud.loadLinks();
-      Cloud.push(true);
-      return inst;
+      Cloud.push(true).catch(() => {});
+      return d.teacher;
     },
-    async acceptLink(id) { await F.updateDoc(d('links', id), { status: 'accepted', acceptedAt: F.serverTimestamp() }); await Cloud.loadLinks(); },
-    async removeLink(id) { await F.deleteDoc(d('links', id)); await Cloud.loadLinks(); },
-    async getProgress(uid) {
-      const s = await F.getDoc(d('progress', uid));
-      return s.exists() ? s.data() : null;
-    },
+    async acceptLink(id) { await api('POST', `/api/links/${id}/accept`); await Cloud.loadLinks(); },
+    async rejectLink(id) { await api('POST', `/api/links/${id}/reject`); await Cloud.loadLinks(); },
+    async removeLink(id) { await api('DELETE', `/api/links/${id}`); await Cloud.loadLinks(); },
+    async getProgress(uid) { return (await api('GET', `/api/students/${encodeURIComponent(uid)}/progress`)).progress; },
 
-    /* ----- 동기화 ----- */
+    /* ----- 학습 기록 동기화 ----- */
     schedulePush() {
       clearTimeout(pushTimer);
-      pushTimer = setTimeout(() => Cloud.push(true), 2500);
+      pushTimer = setTimeout(() => Cloud.push(true).catch(() => {}), 2500);
     },
     async push(now) {
-      if (!Cloud.user || !Cloud.profile) return;
+      if (!Cloud.user || !Cloud.profile || !appLoaded) return;
       if (!now) return Cloud.schedulePush();
       clearTimeout(pushTimer);
-      const uid = Cloud.user.uid;
       const summary = window.buildProgressSummary ? window.buildProgressSummary() : {};
-      summary.updatedAt = F.serverTimestamp();
-      await Promise.all([
-        F.setDoc(d('userdata', uid), { json: JSON.stringify(Store.data), updatedAt: Store.data.updatedAt || Date.now() }),
-        F.setDoc(d('progress', uid), summary),
-      ]);
+      await api('PUT', '/api/data', { data: Store.data, updatedAt: Store.data.updatedAt || Date.now(), summary });
       Cloud.lastPush = new Date();
     },
-  });
 
-  A.onAuthStateChanged(auth, async user => {
-    if (signingUp) return;
-    Cloud.user = user; Cloud.profile = null; Cloud.links = [];
-    if (user) {
-      try {
-        const s = await F.getDoc(d('users', user.uid));
-        if (s.exists()) { Cloud.profile = s.data(); await afterProfile(); }
-      } catch (e) { console.error(e); Cloud.initError = msg(e); }
+    /** 로그인 성공 → 기록 동기화 → 회원 전용 콘텐츠와 앱 불러오기 */
+    async afterLogin(user, fresh) {
+      Cloud.user = { uid: String(user.id), id: user.id, username: user.username };
+      Cloud.profile = { name: user.name, role: user.role, username: user.username };
+      Store.useUser(String(user.id));
+      if (!Cloud.offline) {
+        try {
+          const remote = await api('GET', '/api/data');
+          const localAt = Store.data.updatedAt || 0;
+          if (remote.data && remote.updatedAt > localAt) Store.replace(remote.data);
+        } catch (e) { console.warn('sync', e); }
+        await Cloud.loadLinks().catch(e => console.warn('links', e));
+      }
+      saveSession();
+      await loadApp();
+      Cloud.authKnown = true;
+      if (fresh) { location.hash = '#/'; }
+      if (typeof route === 'function') route();
+      // 이 기기 기록이 더 최신이면 서버에 올리기
+      if (!Cloud.offline) Cloud.push(true).catch(() => {});
+    },
+  };
+
+  /* ---------- 회원 전용 스크립트 불러오기 ---------- */
+  function loadScript(src) {
+    return new Promise((ok, fail) => {
+      const s = document.createElement('script');
+      s.src = src; s.async = false;
+      s.onload = ok; s.onerror = () => fail(new Error('파일을 불러오지 못했어요: ' + src));
+      document.body.appendChild(s);
+    });
+  }
+  async function loadApp() {
+    if (appLoaded) return;
+    appEl().innerHTML = '<div class="landing-loading"><div class="spinner"></div><p>학습 자료를 불러오는 중…</p></div>';
+    try {
+      // 콘텐츠는 병렬로 받고(캐시), 실행은 순서대로
+      await Promise.all(CONTENT.map(n => fetch(`/api/content/${n}.js`, { credentials: 'same-origin' }).catch(() => null)));
+      for (const n of CONTENT) await loadScript(`/api/content/${n}.js`);
+      for (const src of APP_JS) await loadScript(src);
+      appLoaded = true;
+    } catch (e) {
+      appEl().innerHTML = `<div class="auth-card card" style="margin:60px auto"><h2>⚠️ 불러오기 실패</h2><p>${esc(e.message)}</p>
+        <p class="muted small">인터넷 연결을 확인하고 다시 시도해 주세요.</p><button class="btn primary" onclick="location.reload()">다시 시도</button></div>`;
+      throw e;
     }
-    emit();
-  });
+  }
 
+  /* =========================================================
+   * 시작 페이지 (로그인 · 회원가입)
+   * ========================================================= */
+  function renderLanding(mode = 'login') {
+    if (location.hash === '#/app' && window.renderAppPage) { document.body.classList.add('auth-only'); document.body.classList.remove('landing'); renderAppPage(true); return; }
+    document.body.classList.add('landing', 'auth-only');
+    const signup = mode === 'signup';
+    appEl().innerHTML = `
+      <div class="landing-wrap">
+        <section class="landing-hero">
+          <div class="landing-logo"><img src="icons/icon-192.png" width="44" height="44" alt=""><span><b>TOEIC</b> 연습실</span></div>
+          <h1>토익 점수,<br>100일 루틴으로 탄탄하게.</h1>
+          <p>매일 정해진 단어·듣기·실전 문제를 풀고, 담당 강사님이 내 진도와 약한 유형을 함께 확인해요.</p>
+          <ul>
+            <li>100일 플랜 · 매일 단어 암기(SRS)와 듣기·받아쓰기</li>
+            <li>Part 5 문법 유형별 · Part 7 문제 유형별 · 난이도별 연습</li>
+            <li>실전 모의고사 5회 + 고난도 3회 (LC·RC 200문항 구성)</li>
+            <li>강사님께 친구 요청 → 진도·점수·오답을 강사님이 확인</li>
+          </ul>
+          <div class="landing-install">
+            <button class="btn soft" type="button" data-app-install>📲 앱 설치</button>
+            <a class="muted small" href="#/app">설치 방법 보기</a>
+          </div>
+          <p class="landing-note">🔒 학습 자료는 회원에게만 공개돼요. 로그인하거나 가입해 주세요.</p>
+        </section>
+        <form class="landing-card" id="authForm" autocomplete="on">
+          <h2>${signup ? '계정 만들기' : '로그인'}</h2>
+          ${signup ? `
+          <div class="seg" role="radiogroup" aria-label="가입 유형">
+            <button type="button" data-role="student" class="on">🎓 학생</button>
+            <button type="button" data-role="teacher">👩‍🏫 강사</button>
+          </div>
+          <p class="muted small seg-help" id="roleHelp">가입 후 강사님 아이디로 친구 요청을 보내요.</p>
+          <label class="fld">이름<input type="text" id="aName" maxlength="40" placeholder="홍길동" required></label>` : ''}
+          <label class="fld">아이디<input type="text" id="aUser" maxlength="30" placeholder="영문/숫자 3~30자" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
+          <label class="fld">비밀번호<input type="password" id="aPw" placeholder="${signup ? '6자 이상' : ''}" autocomplete="${signup ? 'new-password' : 'current-password'}" required></label>
+          <div class="auth-err" id="aErr" hidden></div>
+          <button class="btn primary block" id="aSubmit">${signup ? '가입하기' : '로그인'}</button>
+          <p class="muted center small" style="margin:0">
+            ${signup ? '이미 계정이 있나요? <a href="javascript:void 0" data-mode="login">로그인</a>' : '처음이신가요? <a href="javascript:void 0" data-mode="signup">회원가입</a>'}
+          </p>
+        </form>
+      </div>`;
+    let role = 'student';
+    appEl().querySelectorAll('[data-mode]').forEach(a => a.addEventListener('click', () => renderLanding(a.dataset.mode)));
+    appEl().querySelectorAll('[data-role]').forEach(b => b.addEventListener('click', () => {
+      role = b.dataset.role;
+      appEl().querySelectorAll('[data-role]').forEach(x => x.classList.toggle('on', x === b));
+      document.getElementById('roleHelp').textContent = role === 'teacher'
+        ? '학생이 내 아이디로 친구 요청을 보내면 수락하고 진도를 확인해요.'
+        : '가입 후 강사님 아이디로 친구 요청을 보내요.';
+    }));
+    const err = document.getElementById('aErr');
+    document.getElementById('authForm').addEventListener('submit', async e => {
+      e.preventDefault(); err.hidden = true;
+      const btn = document.getElementById('aSubmit');
+      btn.disabled = true; btn.textContent = '잠시만요…';
+      const username = document.getElementById('aUser').value.trim(), password = document.getElementById('aPw').value;
+      try {
+        if (signup) await Cloud.signUp({ role, username, password, name: document.getElementById('aName').value.trim() });
+        else await Cloud.signIn(username, password);
+      } catch (ex) {
+        if (!appLoaded) { err.textContent = Cloud.errorText(ex); err.hidden = false; btn.disabled = false; btn.textContent = signup ? '가입하기' : '로그인'; }
+      }
+    });
+    if (window.AppInstall) AppInstall.refresh();
+  }
+
+  function renderError(title, text) {
+    document.body.classList.add('landing', 'auth-only');
+    appEl().innerHTML = `<div class="landing-wrap single"><div class="landing-card"><h2>${title}</h2><p>${text}</p>
+      <button class="btn primary block" onclick="location.reload()">다시 시도</button></div></div>`;
+  }
+
+  /* ---------- 시작 ---------- */
+  async function start() {
+    document.body.classList.add('auth-only');
+    appEl().innerHTML = '<div class="landing-loading"><div class="spinner"></div><p>로그인 정보를 확인하는 중…</p></div>';
+    let me;
+    try {
+      me = await api('GET', '/api/auth/me');
+    } catch (e) {
+      if (e.status === 503) return renderError('⚠️ 서버 설정이 필요해요', esc(e.message) + '<br><span class="muted small">관리자: Vercel에 데이터베이스(DATABASE_URL)를 연결해 주세요. README 참고.</span>');
+      if (e.status) return renderError('⚠️ 로그인 서버에 연결하지 못했어요', esc(e.message));
+      // 네트워크 없음: 이 기기에서 로그인했던 회원이면 오프라인으로 실행
+      const cached = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+      if (cached && cached.user) {
+        Cloud.offline = true;
+        Cloud.links = cached.links || [];
+        return Cloud.afterLogin(cached.user).catch(() => {});
+      }
+      return renderError('📶 인터넷에 연결되어 있지 않아요', '처음 로그인할 때는 인터넷 연결이 필요해요.');
+    }
+    if (me.user) return Cloud.afterLogin(me.user).catch(() => {});
+    localStorage.removeItem(SESSION_KEY);
+    Cloud.authKnown = true;
+    renderLanding();
+  }
+
+  // 로그인 전: #/app(설치 안내) ↔ 시작 페이지
+  window.addEventListener('hashchange', () => { if (!appLoaded && Cloud.authKnown && !Cloud.user) renderLanding(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') Cloud.push(true).catch(() => {}); });
-}
-
-if (cfg) init().catch(e => { console.error(e); Cloud.initError = '로그인 서버(Firebase)에 연결하지 못했어요. 인터넷 연결 또는 설정값을 확인해 주세요.'; window.dispatchEvent(new Event('cloud-auth')); });
+  start();
+})();

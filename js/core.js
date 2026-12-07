@@ -145,7 +145,9 @@ const Store = {
   },
 };
 Store.load();
-window.Cloud = window.Cloud || { enabled: !!window.FIREBASE_CONFIG, user: null, profile: null, links: [] };
+window.Cloud = window.Cloud || { enabled: true, user: null, profile: null, links: [] }; // cloud.js 에서 채움
+// 시작 화면에서도 다크 모드 적용
+document.documentElement.setAttribute('data-theme', Store.data.settings.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
 
 /* ---------- 음성 (Web Speech API) ---------- */
 const TTS = {

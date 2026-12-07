@@ -1,8 +1,8 @@
 /* =========================================================
- * accounts.js — 로그인 화면 · 강사 친구 추가 · 강사용 학생 관리
- * (Firebase 설정이 없으면 개인 모드로 동작)
+ * accounts.js — 강사 친구 추가 · 내 계정 · 강사용 학생 관리
+ * (로그인한 뒤에만 불러옴. 로그인/회원가입 화면은 cloud.js)
  * ========================================================= */
-const ROLE_KO = { student: '학생', instructor: '강사' };
+const ROLE_KO = { student: '학생', teacher: '강사' };
 
 function relDay(dateStr) {
   if (!dateStr) return '기록 없음';
@@ -25,7 +25,7 @@ window.buildProgressSummary = function () {
   const history = {};
   for (let i = 0; i < 90; i++) { const k = U.addDays(U.today(), -i); if (d.history[k]) history[k] = d.history[k]; }
   return {
-    name: Cloud.profile ? Cloud.profile.name : '', email: (Cloud.user && Cloud.user.email) || '',
+    name: Cloud.profile ? Cloud.profile.name : '', username: Cloud.profile ? Cloud.profile.username : '',
     role: Cloud.profile ? Cloud.profile.role : 'student',
     currentDay: Plan.current(), doneDays: Plan.doneCount(), streak: Store.streak(),
     lastActive: active[active.length - 1] || null, today: U.today(), todayCount: d.history[U.today()] || 0,
@@ -37,17 +37,11 @@ window.buildProgressSummary = function () {
 };
 
 /* ---------- 접근 제어 ---------- */
+// 로그인은 cloud.js 에서 끝난 상태. 학생은 강사님께 친구 요청을 보내야 시작할 수 있다.
 function gateBlocked() {
-  if (!Cloud.enabled) return false;
   const body = document.body;
-  const lock = html => { body.classList.add('auth-only'); $app().innerHTML = html; updateUserChrome(); return true; };
-  if (!Cloud.authKnown) return lock('<div class="empty">⏳ 로그인 정보를 확인하는 중…</div>');
-  if (!Cloud.user) {
-    if (Cloud.initError && !Cloud.ready) return lock(`<div class="auth-card card"><h2>⚠️ 연결 오류</h2><p>${U.esc(Cloud.initError)}</p><button class="btn" onclick="location.reload()">다시 시도</button></div>`);
-    renderLogin(); return true;
-  }
-  if (!Cloud.profile) { renderProfileSetup(); return true; }
-  if (Cloud.profile.role === 'student' && !Cloud.links.length) { renderLinkGate(); return true; }
+  body.classList.remove('landing');
+  if (Cloud.profile.role === 'student' && !Cloud.links.some(l => l.status !== 'rejected')) { renderLinkGate(); return true; }
   body.classList.remove('auth-only');
   updateUserChrome();
   return false;
@@ -56,100 +50,21 @@ function gateBlocked() {
 function updateUserChrome() {
   const chip = document.getElementById('userChip');
   const navT = document.getElementById('navTeacher');
-  const isInst = Cloud.profile && Cloud.profile.role === 'instructor';
+  const isInst = Cloud.profile && Cloud.profile.role === 'teacher';
   if (navT) navT.hidden = !isInst;
   if (!chip) return;
-  if (Cloud.enabled && Cloud.user && Cloud.profile) {
+  if (Cloud.user && Cloud.profile) {
     chip.hidden = false;
     chip.innerHTML = `<a href="#/account">${isInst ? '👩‍🏫' : '🎓'} ${U.esc(Cloud.profile.name)}</a>`;
   } else chip.hidden = true;
   if (typeof AppInstall !== 'undefined') AppInstall.refresh();
 }
 
-/* ---------- 로그인 / 회원가입 ---------- */
-function renderLogin(tab = 'login') {
-  document.body.classList.add('auth-only');
-  $app().innerHTML = `
-    <div class="auth-card">
-      <div style="text-align:center;margin-bottom:16px"><div style="font-size:2.6rem">📘</div><h1>TOEIC 연습실</h1><p class="muted" style="margin:0">100일 토익 완성 · 강사님과 함께하는 학습 관리</p></div>
-      <div class="card">
-        <div class="tabs" style="margin-top:0"><button class="tab ${tab === 'login' ? 'active' : ''}" data-tab="login">로그인</button><button class="tab ${tab === 'signup' ? 'active' : ''}" data-tab="signup">회원가입</button></div>
-        <form id="authForm" autocomplete="on">
-          ${tab === 'signup' ? `
-            <label class="fld">이름<input type="text" id="aName" maxlength="40" required placeholder="강사님께 보일 이름 (예: 김민준)"></label>
-            <div class="fld">가입 유형
-              <div class="role-pick">
-                <label><input type="radio" name="role" value="student" checked><span><b>🎓 학생</b><small>강사님 코드로 친구 추가 후 학습</small></span></label>
-                <label><input type="radio" name="role" value="instructor"><span><b>👩‍🏫 강사</b><small>학생들의 진도와 점수 확인</small></span></label>
-              </div></div>` : ''}
-          <label class="fld">이메일<input type="email" id="aEmail" required autocomplete="email" placeholder="you@example.com"></label>
-          <label class="fld">비밀번호<input type="password" id="aPw" required minlength="6" autocomplete="${tab === 'signup' ? 'new-password' : 'current-password'}" placeholder="6자 이상"></label>
-          <div class="auth-err" id="aErr" hidden></div>
-          <button class="btn primary" style="width:100%;margin-top:6px" id="aSubmit">${tab === 'signup' ? '가입하기' : '로그인'}</button>
-        </form>
-        <div class="or"><span>또는</span></div>
-        <button class="btn" style="width:100%" id="aGoogle"><b style="color:#4285f4">G</b> Google 계정으로 계속하기</button>
-        ${tab === 'login' ? '<p class="small" style="text-align:center;margin:12px 0 0"><a href="javascript:void 0" id="aReset">비밀번호를 잊으셨나요?</a></p>' : ''}
-      </div>
-      ${typeof AppInstall !== 'undefined' && !AppInstall.isStandalone() ? `<a class="auth-app-link" href="#/app"><img src="icons/icon-192.png" alt="" width="36" height="36"><span><b>📱 앱으로 설치하기</b><br><span class="muted small">휴대폰·PC 홈 화면에서 바로 공부</span></span><span style="margin-left:auto">›</span></a>` : ''}
-    </div>`;
-  const err = document.getElementById('aErr');
-  $app().querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => renderLogin(b.dataset.tab)));
-  document.getElementById('authForm').addEventListener('submit', async e => {
-    e.preventDefault(); err.hidden = true;
-    const btn = document.getElementById('aSubmit');
-    const email = document.getElementById('aEmail').value, pw = document.getElementById('aPw').value;
-    busy(btn, true);
-    try {
-      if (tab === 'signup') {
-        const name = document.getElementById('aName').value.trim();
-        if (!name) throw new Error('이름을 입력해 주세요.');
-        await Cloud.signUp(email, pw, name, $app().querySelector('input[name=role]:checked').value);
-      } else await Cloud.signIn(email, pw);
-    } catch (ex) { authErr(err, ex); busy(btn, false); }
-  });
-  document.getElementById('aGoogle').addEventListener('click', async () => {
-    err.hidden = true;
-    try { await Cloud.google(); } catch (ex) { authErr(err, ex); }
-  });
-  document.getElementById('aReset')?.addEventListener('click', async () => {
-    const email = document.getElementById('aEmail').value;
-    if (!email) { err.textContent = '위에 이메일을 입력한 뒤 다시 눌러 주세요.'; err.hidden = false; return; }
-    try { await Cloud.resetPassword(email); U.toast('비밀번호 재설정 메일을 보냈어요'); } catch (ex) { authErr(err, ex); }
-  });
-}
-
-/* 구글 로그인 첫 방문: 이름·역할 정하기 */
-function renderProfileSetup() {
-  document.body.classList.add('auth-only');
-  $app().innerHTML = `
-    <div class="auth-card"><div class="card">
-      <h2 style="margin-top:0">👋 처음 오셨네요!</h2>
-      <p class="muted">이름과 가입 유형을 정해 주세요. <b>가입 유형은 나중에 바꿀 수 없어요.</b></p>
-      <form id="pf">
-        <label class="fld">이름<input type="text" id="pName" maxlength="40" required value="${U.esc(Cloud.user.displayName || '')}"></label>
-        <div class="role-pick">
-          <label><input type="radio" name="role" value="student" checked><span><b>🎓 학생</b><small>강사님 코드로 친구 추가 후 학습</small></span></label>
-          <label><input type="radio" name="role" value="instructor"><span><b>👩‍🏫 강사</b><small>학생들의 진도와 점수 확인</small></span></label>
-        </div>
-        <div class="auth-err" id="pErr" hidden></div>
-        <button class="btn primary" style="width:100%;margin-top:12px" id="pBtn">시작하기</button>
-      </form>
-      <p class="small" style="text-align:center"><a href="javascript:void 0" id="pOut">다른 계정으로 로그인</a></p>
-    </div></div>`;
-  document.getElementById('pf').addEventListener('submit', async e => {
-    e.preventDefault();
-    const btn = document.getElementById('pBtn'); busy(btn, true);
-    try { await Cloud.completeProfile(document.getElementById('pName').value, $app().querySelector('input[name=role]:checked').value); }
-    catch (ex) { authErr(document.getElementById('pErr'), ex); busy(btn, false); }
-  });
-  document.getElementById('pOut').addEventListener('click', () => Cloud.signOut());
-}
-
 /* 학생: 강사 친구 추가 (필수) */
 function instructorForm(id = 'lk') {
-  return `<form id="${id}" class="row" style="gap:8px;flex-wrap:nowrap">
-      <input type="text" id="${id}Code" maxlength="6" placeholder="강사 코드 6자리 (예: K7P2QX)" style="text-transform:uppercase;letter-spacing:.15em;font-weight:700" autocomplete="off" required>
+  return `<form id="${id}" class="link-form">
+      <input type="text" id="${id}Code" maxlength="31" placeholder="강사님 아이디" autocapitalize="off" spellcheck="false" autocomplete="off" required>
+      <input type="text" id="${id}Msg" maxlength="200" placeholder="한마디 (선택) 예: 3개월 안에 850점 목표예요!" class="grow">
       <button class="btn primary" id="${id}Btn" style="white-space:nowrap">친구 요청</button></form>
     <div class="auth-err" id="${id}Err" hidden></div>`;
 }
@@ -158,20 +73,26 @@ function bindInstructorForm(id, after) {
     e.preventDefault();
     const btn = document.getElementById(id + 'Btn'), err = document.getElementById(id + 'Err');
     err.hidden = true; busy(btn, true);
-    try { const inst = await Cloud.requestInstructor(document.getElementById(id + 'Code').value); U.toast(`${inst.name} 강사님께 친구 요청을 보냈어요`); after(); }
-    catch (ex) { authErr(err, ex); busy(btn, false); }
+    try {
+      const t = await Cloud.requestInstructor(document.getElementById(id + 'Code').value, document.getElementById(id + 'Msg').value);
+      U.toast(`${t.name} 강사님께 친구 요청을 보냈어요`); after();
+    } catch (ex) { authErr(err, ex); busy(btn, false); }
   });
 }
 function renderLinkGate() {
-  document.body.classList.add('auth-only');
+  const body = document.body;
+  body.classList.add('auth-only'); body.classList.remove('landing');
+  updateUserChrome();
+  const rejected = Cloud.links.filter(l => l.status === 'rejected');
   $app().innerHTML = `
     <div class="auth-card"><div class="card">
       <div style="font-size:2.2rem">🤝</div>
       <h2 style="margin-top:4px">강사님을 친구로 추가해 주세요</h2>
-      <p class="muted">${U.esc(Cloud.profile.name)}님, 학습을 시작하려면 <b>강사님께 받은 6자리 코드</b>로 친구 요청을 보내야 해요. 강사님이 수락하면 진도와 점수를 함께 볼 수 있어요.</p>
+      <p class="muted">${U.esc(Cloud.profile.name)}님, 학습을 시작하려면 <b>강사님 아이디</b>로 친구 요청을 보내야 해요. 요청을 보내면 바로 공부할 수 있고, 강사님이 수락하면 진도와 점수를 함께 볼 수 있어요.</p>
+      ${rejected.length ? `<div class="banner warn">${rejected.map(l => U.esc(l.instructorName)).join(', ')} 강사님이 요청을 거절했어요. 아이디를 확인하고 다시 요청해 주세요.</div>` : ''}
       ${instructorForm('lk')}
-      <p class="small muted" style="margin-top:14px">코드는 강사님의 <b>내 계정 → 강사 코드</b>에서 확인할 수 있어요.</p>
-      <p class="small" style="text-align:right;margin:0"><a href="javascript:void 0" id="lkOut">로그아웃</a></p>
+      <p class="small muted" style="margin-top:14px">아이디는 강사님께 직접 물어보세요. (강사님 화면의 <b>내 강사 아이디</b>)</p>
+      <p class="small" style="text-align:right;margin:0">@${U.esc(Cloud.profile.username)} · <a href="javascript:void 0" id="lkOut">로그아웃</a></p>
     </div></div>`;
   bindInstructorForm('lk', () => go('#/'));
   document.getElementById('lkOut').addEventListener('click', () => Cloud.signOut());
@@ -179,48 +100,40 @@ function renderLinkGate() {
 
 /* 대시보드 상단 배너 (학생) */
 function linkBanner() {
-  if (!Cloud.enabled || !Cloud.profile || Cloud.profile.role !== 'student') return '';
+  if (!Cloud.profile || Cloud.profile.role !== 'student') return '';
   const acc = Cloud.links.filter(l => l.status === 'accepted');
   if (acc.length) return `<div class="banner ok">👩‍🏫 ${acc.map(l => U.esc(l.instructorName)).join(', ')} 강사님이 학습 진도를 함께 보고 있어요.</div>`;
-  return `<div class="banner">⏳ ${Cloud.links.map(l => U.esc(l.instructorName)).join(', ')} 강사님의 친구 수락을 기다리는 중이에요. 그동안에도 학습 기록은 저장돼요. <a href="#/account">내 계정</a></div>`;
+  const pend = Cloud.links.filter(l => l.status === 'pending');
+  return `<div class="banner">⏳ ${pend.map(l => U.esc(l.instructorName)).join(', ')} 강사님의 친구 수락을 기다리는 중이에요. 그동안에도 학습 기록은 저장돼요. <a href="#/account">내 계정</a></div>`;
 }
 
 /* =========================================================
  * 내 계정
  * ========================================================= */
 on('/account', () => {
-  if (!Cloud.enabled) {
-    $app().innerHTML = `${header('👤 내 계정')}
-      <div class="card"><h3 style="margin-top:0">🔒 지금은 개인 모드예요</h3>
-      <p>로그인 · 강사 친구 추가 · 진도 공유 기능을 쓰려면 사이트 관리자가 <b>Firebase</b>를 연결해야 해요.</p>
-      <ol class="small"><li>Firebase 콘솔에서 프로젝트 생성 → Authentication(이메일/비밀번호, Google) 사용 설정</li>
-      <li>Firestore Database 생성 → 저장소의 <code>firestore.rules</code> 내용을 규칙에 붙여넣기</li>
-      <li>웹 앱 추가 후 받은 설정값을 <code>js/firebase-config.js</code>에 입력</li></ol>
-      <p class="small muted">자세한 방법은 저장소의 README.md "로그인 기능 설정"을 참고하세요. 그전까지 기록은 이 브라우저에만 저장됩니다.</p></div>`;
-    return;
-  }
-  const p = Cloud.profile, isInst = p.role === 'instructor';
+  const p = Cloud.profile, isInst = p.role === 'teacher';
   $app().innerHTML = `
     ${header('👤 내 계정')}
     <div class="card">
       <div class="row"><div style="font-size:2rem">${isInst ? '👩‍🏫' : '🎓'}</div>
-        <div style="flex:1"><div style="font-weight:800;font-size:1.15rem">${U.esc(p.name)} <span class="badge blue">${ROLE_KO[p.role]}</span></div><div class="small muted">${U.esc(Cloud.user.email || '')}</div></div>
-        <button class="btn sm" id="acRename">이름 변경</button><button class="btn sm" id="acOut">로그아웃</button></div>
+        <div style="flex:1"><div style="font-weight:800;font-size:1.15rem">${U.esc(p.name)} <span class="badge blue">${ROLE_KO[p.role]}</span></div><div class="small muted">아이디 @${U.esc(p.username)}</div></div>
+        <button class="btn sm" id="acRename">이름 변경</button><button class="btn sm" id="acPw">비밀번호 변경</button><button class="btn sm" id="acOut">로그아웃</button></div>
     </div>
     ${isInst ? `
     <div class="card">
-      <h3 style="margin-top:0">🔑 내 강사 코드</h3>
-      <p class="small muted">학생에게 이 코드를 알려주세요. 학생이 코드로 친구 요청을 보내면 <a href="#/teacher">학생 관리</a>에서 수락할 수 있어요.</p>
-      <div class="row"><div class="code-box">${U.esc(p.code || '------')}</div><button class="btn" id="acCopy">📋 복사</button></div>
+      <h3 style="margin-top:0">🔑 내 강사 아이디</h3>
+      <p class="small muted">학생에게 이 아이디를 알려주세요. 학생이 아이디로 친구 요청을 보내면 <a href="#/teacher">학생 관리</a>에서 수락할 수 있어요.</p>
+      <div class="row"><div class="code-box id-box">${U.esc(p.username)}</div><button class="btn" id="acCopy">📋 복사</button></div>
     </div>` : `
     <div class="card">
       <h3 style="margin-top:0">👩‍🏫 내 강사님</h3>
       ${Cloud.links.map(l => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--border)"><b>${U.esc(l.instructorName)}</b>
-        ${l.status === 'accepted' ? '<span class="badge green">연결됨 · 진도 공유 중</span>' : '<span class="badge">수락 대기 중</span>'}
-        <span class="spacer"></span><button class="btn sm ghost" data-unlink="${U.esc(l.id)}">${l.status === 'accepted' ? '연결 끊기' : '요청 취소'}</button></div>`).join('')}
+<span class="small muted">@${U.esc(l.instructorUsername)}</span>
+        ${l.status === 'accepted' ? '<span class="badge green">연결됨 · 진도 공유 중</span>' : l.status === 'rejected' ? '<span class="badge red">거절됨</span>' : '<span class="badge">수락 대기 중</span>'}
+        <span class="spacer"></span><button class="btn sm ghost" data-unlink="${U.esc(l.id)}">${l.status === 'accepted' ? '연결 끊기' : l.status === 'rejected' ? '삭제' : '요청 취소'}</button></div>`).join('')}
       <p class="small muted" style="margin-bottom:6px">다른 강사님도 추가할 수 있어요.</p>
       ${instructorForm('lk2')}
-      <p class="small muted">강사님께 공유되는 정보: 이름·이메일, 100일 플랜 진도와 점수, 유형별 정답률, 학습한 날짜, 단어/오답 개수, 모의고사 점수</p>
+      <p class="small muted">강사님께 공유되는 정보: 이름·아이디, 100일 플랜 진도와 점수, 유형별 정답률, 학습한 날짜, 단어/오답 개수, 모의고사 점수</p>
     </div>`}
     <div class="card">
       <h3 style="margin-top:0">☁️ 동기화</h3>
@@ -232,11 +145,17 @@ on('/account', () => {
     const n = prompt('새 이름', p.name);
     if (n && n.trim()) { await Cloud.updateName(n); U.toast('이름을 바꿨어요'); route(); }
   });
-  document.getElementById('acCopy')?.addEventListener('click', () => { navigator.clipboard?.writeText(p.code); U.toast('강사 코드를 복사했어요'); });
+  document.getElementById('acPw').addEventListener('click', async () => {
+    const cur = prompt('현재 비밀번호'); if (!cur) return;
+    const nx = prompt('새 비밀번호 (6자 이상)'); if (!nx) return;
+    try { await Cloud.changePassword(cur, nx); U.toast('비밀번호를 바꿨어요'); } catch (ex) { alert(Cloud.errorText(ex)); }
+  });
+  document.getElementById('acCopy')?.addEventListener('click', () => { navigator.clipboard?.writeText(p.username); U.toast('강사 아이디를 복사했어요'); });
   document.getElementById('acSync').addEventListener('click', async e => { busy(e.target, true); try { await Cloud.push(true); U.toast('저장했어요'); } catch (ex) { U.toast(Cloud.errorText(ex)); } route(); });
   $app().querySelectorAll('[data-unlink]').forEach(b => b.addEventListener('click', async () => {
     if (!confirm('정말 연결을 끊을까요?')) return;
-    await Cloud.removeLink(b.dataset.unlink); route();
+    try { await Cloud.removeLink(b.dataset.unlink); } catch (ex) { U.toast(Cloud.errorText(ex)); }
+    route();
   }));
   if (!isInst) bindInstructorForm('lk2', () => route());
 });
@@ -245,52 +164,51 @@ on('/account', () => {
  * 강사: 학생 관리
  * ========================================================= */
 on('/teacher', async () => {
-  if (!Cloud.enabled || !Cloud.profile || Cloud.profile.role !== 'instructor') return go('#/account');
+  if (!Cloud.profile || Cloud.profile.role !== 'teacher') return go('#/account');
   $app().innerHTML = `${header('👩‍🏫 학생 관리')}<div class="empty">불러오는 중…</div>`;
   let progress = {};
   try {
     await Cloud.loadLinks();
-    const acc = Cloud.links.filter(l => l.status === 'accepted');
-    const res = await Promise.all(acc.map(l => Cloud.getProgress(l.studentUid).catch(() => null)));
-    acc.forEach((l, i) => { progress[l.studentUid] = res[i]; });
+    Cloud.links.filter(l => l.status === 'accepted').forEach(l => { progress[l.studentUid] = l.summary && l.summary.today ? l.summary : null; });
   } catch (e) { $app().innerHTML = `${header('👩‍🏫 학생 관리')}<div class="card">불러오기 실패: ${U.esc(Cloud.errorText(e))}</div>`; return; }
   if (!location.hash.startsWith('#/teacher')) return;
   const pending = Cloud.links.filter(l => l.status === 'pending');
   const students = Cloud.links.filter(l => l.status === 'accepted').sort((a, b) => a.studentName.localeCompare(b.studentName));
   const p = Cloud.profile;
   $app().innerHTML = `
-    ${header('👩‍🏫 학생 관리', '학생이 내 코드로 친구 요청을 보내면 여기서 수락하세요. 수락한 학생의 진도를 실시간으로 볼 수 있어요.')}
-    <div class="card row"><div><div class="small muted">내 강사 코드</div><div class="code-box">${U.esc(p.code || '')}</div></div><button class="btn" id="tCopy">📋 복사</button><span class="spacer"></span><button class="btn" id="tRefresh">🔄 새로고침</button></div>
+    ${header('👩‍🏫 학생 관리', '학생이 내 아이디로 친구 요청을 보내면 여기서 수락하세요. 수락한 학생의 진도를 볼 수 있어요.')}
+    <div class="card row"><div><div class="small muted">내 강사 아이디 (학생에게 알려 주세요)</div><div class="code-box id-box">${U.esc(p.username)}</div></div><button class="btn" id="tCopy">📋 복사</button><span class="spacer"></span><button class="btn" id="tRefresh">🔄 새로고침</button></div>
     ${pending.length ? `<h2>📬 친구 요청 (${pending.length})</h2><div class="card">${pending.map(l => `
-      <div class="row" style="padding:8px 0;border-bottom:1px solid var(--border)"><b>${U.esc(l.studentName)}</b><span class="small muted">${U.esc(l.studentEmail || '')}</span><span class="spacer"></span>
+      <div class="row" style="padding:8px 0;border-bottom:1px solid var(--border)"><div><b>${U.esc(l.studentName)}</b> <span class="small muted">@${U.esc(l.studentUsername)}</span>${l.message ? `<div class="small muted">“${U.esc(l.message)}”</div>` : ''}</div><span class="spacer"></span>
       <button class="btn sm ok" data-acc="${U.esc(l.id)}">수락</button><button class="btn sm ghost" data-rej="${U.esc(l.id)}">거절</button></div>`).join('')}</div>` : ''}
     <h2>🎓 내 학생 (${students.length})</h2>
     ${students.length ? `<div class="card" style="overflow-x:auto"><table class="data-table">
       <thead><tr><th>이름</th><th>100일 진도</th><th>현재</th><th>연속</th><th>마지막 학습</th><th>정답률</th><th>단어</th><th>오답</th><th>모의고사</th><th></th></tr></thead>
       <tbody>${students.map(l => {
         const g = progress[l.studentUid];
-        if (!g) return `<tr><td><b>${U.esc(l.studentName)}</b></td><td colspan="9" class="muted small">아직 학습 기록이 없어요</td></tr>`;
+        if (!g) return `<tr><td><b>${U.esc(l.studentName)}</b><div class="small muted">@${U.esc(l.studentUsername)}</div></td><td colspan="8" class="muted small">아직 학습 기록이 없어요</td><td><button class="btn sm ghost" data-del="${l.id}">연결 끊기</button></td></tr>`;
         const last = relDay(g.lastActive), lastN = g.lastActive ? U.dayDiff(g.lastActive, U.today()) : 99;
         const mk = Object.values(g.mocks || {}).map(m => m.best).filter(x => x != null);
         return `<tr>
-          <td><a href="#/teacher/student/${encodeURIComponent(l.studentUid)}"><b>${U.esc(g.name || l.studentName)}</b></a></td>
+          <td><a href="#/teacher/student/${encodeURIComponent(l.studentUid)}"><b>${U.esc(l.studentName)}</b></a><div class="small muted">@${U.esc(l.studentUsername)}</div></td>
           <td style="min-width:120px"><div class="progress"><div style="width:${g.doneDays}%"></div></div><div class="small muted">${g.doneDays}/100일</div></td>
           <td>Day ${g.currentDay}</td><td>🔥${g.streak}</td>
           <td><span class="badge ${lastN <= 1 ? 'green' : lastN <= 3 ? 'blue' : 'red'}">${last}</span></td>
           <td>${g.total ? U.pct(g.correct, g.total) + '%' : '-'}<div class="small muted">${g.total}문제</div></td>
           <td>${g.wordsLearned}</td><td>${g.wrongCount}</td><td>${mk.length ? Math.max(...mk) + '점' : '-'}</td>
           <td><a class="btn sm" href="#/teacher/student/${encodeURIComponent(l.studentUid)}">상세</a></td></tr>`;
-      }).join('')}</tbody></table></div>` : '<div class="empty">아직 연결된 학생이 없어요.<br>학생에게 강사 코드를 알려주세요.</div>'}`;
-  document.getElementById('tCopy').addEventListener('click', () => { navigator.clipboard?.writeText(p.code); U.toast('강사 코드를 복사했어요'); });
+      }).join('')}</tbody></table></div>` : `<div class="empty">아직 연결된 학생이 없어요.<br>학생에게 강사 아이디 <b>${U.esc(p.username)}</b> 를 알려주세요.</div>`}`;
+  document.getElementById('tCopy').addEventListener('click', () => { navigator.clipboard?.writeText(p.username); U.toast('강사 아이디를 복사했어요'); });
   document.getElementById('tRefresh').addEventListener('click', () => route());
+  $app().querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => { if (confirm('이 학생과 연결을 끊을까요?')) { await Cloud.removeLink(b.dataset.del); route(); } }));
   $app().querySelectorAll('[data-acc]').forEach(b => b.addEventListener('click', async () => { busy(b, true); await Cloud.acceptLink(b.dataset.acc); U.toast('수락했어요'); route(); }));
-  $app().querySelectorAll('[data-rej]').forEach(b => b.addEventListener('click', async () => { if (confirm('요청을 거절할까요?')) { await Cloud.removeLink(b.dataset.rej); route(); } }));
+  $app().querySelectorAll('[data-rej]').forEach(b => b.addEventListener('click', async () => { if (confirm('요청을 거절할까요?')) { await Cloud.rejectLink(b.dataset.rej); route(); } }));
 });
 
 on('/teacher/student/:uid', async (uid) => {
-  if (!Cloud.enabled || !Cloud.profile || Cloud.profile.role !== 'instructor') return go('#/account');
+  if (!Cloud.profile || Cloud.profile.role !== 'teacher') return go('#/account');
   $app().innerHTML = '<div class="empty">불러오는 중…</div>';
-  const link = Cloud.links.find(l => l.studentUid === uid && l.status === 'accepted');
+  const link = Cloud.links.find(l => l.studentUid === String(uid) && l.status === 'accepted');
   let g = null;
   try { g = await Cloud.getProgress(uid); } catch (e) { /* 권한 없음 */ }
   if (!location.hash.startsWith('#/teacher/student')) return;
@@ -314,7 +232,7 @@ on('/teacher/student/:uid', async (uid) => {
   ].filter(a => a.s.t >= 3).sort((a, b) => a.s.p - b.s.p).slice(0, 5);
   const mocks = Object.entries(g.mocks || {});
   $app().innerHTML = `
-    ${header(`🎓 ${U.esc(g.name || (link && link.studentName) || '학생')}`, U.esc(g.email || ''), '<a href="#/teacher">← 학생 관리</a>')}
+    ${header(`🎓 ${U.esc((link && link.studentName) || g.name || '학생')}`, '@' + U.esc((link && link.studentUsername) || g.username || ''), '<a href="#/teacher">← 학생 관리</a>')}
     <div class="grid grid-4">
       <div class="card"><div class="muted small">100일 플랜</div><div class="stat-num">${g.doneDays}일</div><div class="small muted">현재 Day ${g.currentDay}</div></div>
       <div class="card"><div class="muted small">마지막 학습</div><div class="stat-num" style="font-size:1.3rem">${relDay(g.lastActive)}</div><div class="small muted">연속 🔥${g.streak}일</div></div>
@@ -335,16 +253,12 @@ on('/teacher/student/:uid', async (uid) => {
     <h2>Part 7 유형별</h2><div class="card">${Object.entries(P7_TYPES).map(([k, v]) => row(v.name, 'p7:' + k)).join('')}</div>
     <h2>Day별 점수</h2>
     <div class="card">${Object.entries(g.plan || {}).sort((a, b) => a[0] - b[0]).map(([n, s]) => `<div class="row small" style="padding:4px 0;border-bottom:1px solid var(--border)"><b>Day ${n}</b><span>단어 ${s.vocabTest ?? '-'}</span><span>듣기 ${s.listen ?? '-'}</span><span>실전 ${s.practice ?? '-'}</span><span class="spacer"></span><span class="muted">${s.doneAt ? '✅ ' + s.doneAt : ''}</span></div>`).join('') || '<p class="muted small">아직 기록이 없어요.</p>'}</div>
-    <p class="small muted" style="margin-top:20px">마지막 동기화: ${g.updatedAt && g.updatedAt.toDate ? g.updatedAt.toDate().toLocaleString() : '-'}
+    <p class="small muted" style="margin-top:20px">마지막 동기화: ${g.syncedAt ? new Date(String(g.syncedAt).replace(' ', 'T') + (/[zZ+]|\d-\d\d:\d\d$/.test(String(g.syncedAt)) ? '' : 'Z')).toLocaleString() : '-'}
       ${link ? ` · <a href="javascript:void 0" id="tUnlink">이 학생과 연결 끊기</a>` : ''}</p>`;
   document.getElementById('tUnlink')?.addEventListener('click', async () => { if (confirm('이 학생과 연결을 끊을까요?')) { await Cloud.removeLink(link.id); go('#/teacher'); } });
 });
 
+on('/app', () => renderAppPage(false));
+
 /* ---------- 시작 ---------- */
-function boot() {
-  if (Cloud.enabled) {
-    window.addEventListener('cloud-auth', () => { Cloud.authKnown = true; route(); });
-  }
-  route();
-}
-boot();
+// 로그인과 콘텐츠 불러오기가 끝난 뒤 실행된다. 첫 화면 그리기는 cloud.js 가 route() 로 한다.

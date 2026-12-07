@@ -22,40 +22,65 @@
 
 ## 📱 앱으로 설치 (안드로이드 · 아이폰 · PC)
 
-앱스토어 없이 설치하는 **웹앱(PWA)** 이에요. 로그인하면 상단 이름 옆 **📱 앱 설치** 버튼, 사이드바 **📱 앱 다운로드**(`#/app`), 로그인 화면 아래 링크에서 설치할 수 있어요.
+앱스토어 없이 설치하는 **웹앱(PWA)** 이에요. 로그인하면 상단 이름 옆 **📱 앱 설치** 버튼, 사이드바 **📱 앱 다운로드**(`#/app`), 시작 페이지의 **📲 앱 설치** 버튼에서 설치할 수 있어요.
 
 - **안드로이드·PC (Chrome/Edge)**: 버튼을 누르면 바로 설치 창이 떠요. (또는 메뉴 ⋮ → 앱 설치)
 - **아이폰·아이패드**: Safari → 공유 버튼 → **홈 화면에 추가**
 - 설치 페이지에 기기별 안내와 **QR 코드**(PC에서 보고 휴대폰으로 열기), 링크 복사·공유가 있어요. 카카오톡 등 앱 안 브라우저로 열면 외부 브라우저로 열도록 안내해요.
 - 한 번 열면 오프라인에서도 학습할 수 있고, 업데이트는 자동 반영돼요. 기록은 웹과 같은 계정에 동기화됩니다.
-- `https://` 주소(Vercel·GitHub Pages)에서만 설치할 수 있어요.
+- `https://` 주소(Vercel 배포 주소)에서만 설치할 수 있어요.
 
 > 새 JS/CSS 파일을 추가했다면 `sw.js`의 `ASSETS` 목록에 넣고 `VERSION`을 올려 주세요(오프라인 캐시용).
 
-## 👩‍🏫 로그인 · 강사/학생 기능
+## 🔒 회원 전용 · 로그인 · 강사/학생 기능
 
-- **회원가입**: 이메일/비밀번호 또는 Google 계정. 가입할 때 **학생** 또는 **강사**를 고릅니다.
-- **강사**: 가입하면 6자리 **강사 코드**가 발급돼요. `학생 관리` 메뉴에서 친구 요청을 수락하고, 학생별 100일 진도·Day별 점수·유형별 정답률·약한 유형·마지막 학습일·모의고사 점수를 볼 수 있어요.
-- **학생**: 로그인 후 **강사 코드로 친구 요청을 보내야** 학습을 시작할 수 있어요. 강사가 수락하면 진도가 공유됩니다.
-- 학습 기록은 계정에 자동 저장돼서 다른 기기에서 로그인해도 이어집니다.
-- 보안 규칙(`firestore.rules`)으로 **승인된 강사만** 학생 진도를 읽을 수 있고, 학생은 스스로 승인할 수 없어요.
+- **회원만 볼 수 있어요.** 로그인 전에는 시작 페이지(소개 + 로그인/회원가입)와 앱 설치 안내만 보입니다. 문법·단어·문제 등 학습 자료(`js/data/*`)는 정적 파일로 공개하지 않고, 서버가 **로그인한 회원에게만** `/api/content/*` 로 내려줘요.
+- **회원가입**: 아이디(영문/숫자 3~30자) + 비밀번호(6자 이상) + 이름. 가입할 때 **학생 / 강사**를 고릅니다.
+- **학생**: 가입 후 **강사님 아이디로 친구 요청**을 보내야 학습을 시작할 수 있어요(한마디 메시지 선택). 강사가 수락하면 진도가 공유되고, 거절되면 다시 요청할 수 있어요.
+- **강사**: `학생 관리`에서 친구 요청을 수락/거절하고, 학생별 100일 진도·Day별 점수·유형별 정답률·약한 유형·마지막 학습일·모의고사 점수를 봅니다. 학생에게는 **내 강사 아이디**를 알려 주면 돼요.
+- 학습 기록은 계정(DB)에 자동 저장돼서 다른 기기에서 로그인해도 이어집니다. 한 번 로그인한 기기는 오프라인에서도 열려요. 로그아웃하면 그 기기에 캐시된 학습 자료를 지워요.
+- 로그인은 httpOnly 쿠키(JWT, 30일)로 유지되고, 비밀번호는 bcrypt로 해시해서 저장해요. **수락한 강사만** 학생 진도를 볼 수 있어요.
 
-### 로그인 기능 설정 (Firebase, 무료 요금제로 충분)
+## 구조
 
-1. https://console.firebase.google.com → **프로젝트 추가**
-2. **Authentication → 시작하기 → 로그인 방법**에서 `이메일/비밀번호`와 `Google`을 사용 설정
-3. **Authentication → 설정 → 승인된 도메인**에 배포 주소의 도메인 추가 — Vercel이면 `프로젝트이름.vercel.app` (커스텀 도메인을 연결했다면 그 도메인도). `https://`와 `/`는 빼고 도메인만 입력
-4. **Firestore Database → 데이터베이스 만들기** (프로덕션 모드) → **규칙** 탭에 이 저장소의 `firestore.rules` 내용을 붙여넣고 **게시**
-5. **프로젝트 설정(⚙️) → 내 앱 → 웹 앱 추가(</>)** → 표시되는 `firebaseConfig` 값을 `js/firebase-config.js`의 `window.FIREBASE_CONFIG`에 붙여넣고 커밋
+| 경로 | 내용 |
+|---|---|
+| `index.html`, `css/`, `icons/`, `js/core.js`, `js/pwa.js`, `js/cloud.js` | 공개 껍데기 — 시작 페이지, 로그인, 앱 설치 |
+| `js/quiz.js` ~ `js/accounts.js` | 앱 화면 (로그인 후 불러옴) |
+| `js/data/` | **회원 전용** 학습 콘텐츠 (배포 시 정적 파일에서 제외, API로만 제공) |
+| `server/` | API (Express) — 회원·친구 요청·동기화·콘텐츠. `db.js`는 Postgres / SQLite 겸용 |
+| `api/index.js` | Vercel 서버리스 함수 진입점 |
+| `scripts/build.js` | 공개 파일만 `public/`으로 복사 (Vercel 빌드) |
 
-> `js/firebase-config.js`가 `null`이면 로그인 없이 브라우저에만 저장되는 **개인 모드**로 동작합니다.
-> 로그인 기능은 `http(s)://` 주소에서만 동작해요 (파일을 더블클릭해서 연 `file://` 에서는 X).
+## 🚀 Vercel 배포 (데이터베이스 연결 필수)
 
-## 실행 방법
+Vercel은 서버리스라 파일에 저장할 수 없어서 **Postgres 데이터베이스를 연결해야 회원가입·로그인이 동작해요.** (무료 플랜으로 충분)
 
-- **로컬**: `index.html`을 브라우저로 열거나, 폴더에서 `python3 -m http.server` 실행 후 `http://localhost:8000` 접속
-- **Vercel로 배포 (현재 사용 중)**: Vercel에서 이 GitHub 저장소를 Import 하면 끝 — 빌드 설정 없이 Framework Preset은 `Other`, Root는 저장소 루트. `main`에 푸시할 때마다 자동으로 다시 배포돼요. `vercel.json`은 앱(서비스 워커) 업데이트가 바로 반영되도록 캐시 헤더만 지정해요.
-- **GitHub Pages로 배포**: 저장소 **Settings → Pages → Build and deployment**에서 Source를 `Deploy from a branch`, Branch를 `main` / `(root)`로 저장하면 `https://<아이디>.github.io/practiceToeic/` 에서 접속할 수 있어요.
+1. Vercel 대시보드에서 프로젝트를 열고 **Storage** 탭 → **Create Database** → **Neon (Serverless Postgres)** 선택. 지역은 **Singapore**를 권장(함수 지역 `sin1`과 같게).
+   - 만들 때 이 프로젝트에 **Connect** 하면 `DATABASE_URL` 환경 변수가 자동으로 추가돼요.
+2. (권장) **Settings → Environment Variables** 에 `JWT_SECRET` 추가 — 길고 무작위인 아무 문자열.
+3. **Settings → Build and Deployment**: Framework Preset `Other`, **Root Directory는 비워 두세요**. 빌드 명령·출력 폴더는 `vercel.json`이 지정해요(`npm run build` → `public/`).
+4. **Deployments** 탭에서 최신 배포의 ⋯ → **Redeploy** (환경 변수는 다시 배포해야 적용돼요).
+5. 배포 주소 뒤에 `/api/health` 를 붙여 열어 보세요. `{"ok":true,"db":"postgres"}` 가 보이면 성공!
+
+테이블은 첫 요청 때 자동으로 만들어져요. Supabase 등 다른 Postgres도 접속 주소를 `DATABASE_URL`에 넣으면 됩니다.
+
+> ⚠️ GitHub 저장소가 **공개(public)** 면 저장소에서 `js/data/` 파일을 누구나 볼 수 있어요. 학습 자료를 완전히 비공개로 하려면 GitHub 저장소 **Settings → General → Danger Zone → Change visibility → Private** 으로 바꿔 주세요 (Vercel 무료 플랜도 비공개 저장소 배포 가능).
+
+## 로컬 실행
+
+Node.js 22.13 이상이 필요해요. `DATABASE_URL`이 없으면 내장 SQLite(`data/toeic.db`)에 저장합니다.
+
+```bash
+npm install
+npm start          # http://localhost:3000
+```
+
+| 환경 변수 | 설명 |
+|---|---|
+| `DATABASE_URL` | Postgres 접속 주소 (`POSTGRES_URL`도 인식). 없으면 SQLite. Vercel에서는 필수 |
+| `JWT_SECRET` | 로그인 토큰 서명 키 (권장). 비우면 Postgres일 땐 DB 주소에서 만들고, SQLite일 땐 `data/.jwt_secret` 파일을 만들어 씀 |
+| `PORT` / `DATA_DIR` | 로컬 서버 포트(기본 3000) / SQLite 저장 폴더(기본 `./data`) |
 
 > 🔊 음성은 브라우저의 음성 합성(Web Speech API)을 사용합니다. Chrome·Edge·Safari 최신 버전을 권장해요.
 
@@ -67,6 +92,6 @@
 | `js/data/grammar.js` | 문법 개념, 암기카드, Part 5 문제 `[문제, [보기], 정답번호, 해설]` |
 | `js/data/part6.js` / `part7.js` | 장문·독해 지문과 문제 |
 | `js/data/listening.js` | Part 2 문항, Part 3·4 스크립트 |
-| `js/data/mock1.js` ~ `mock5.js`, `hard1.js` ~ `hard3.js` | 실전 모의고사 1회분씩 (형식은 `mock1.js`를 그대로 따라 하면 돼요). 파일을 추가하고 `index.html`에 `<script>`를 넣으면 목록·연습 문제 은행에 자동 반영 — `lv: 3`이면 고난도로 분류 |
+| `js/data/mock1.js` ~ `mock5.js`, `hard1.js` ~ `hard3.js` | 실전 모의고사 1회분씩 (형식은 `mock1.js`를 그대로 따라 하면 돼요). 파일을 추가하고 `js/cloud.js`의 `CONTENT` 목록에 이름을 넣으면 목록·연습 문제 은행에 자동 반영 — `lv: 3`이면 고난도로 분류 |
 
 > 모의고사 문제는 설정 → 📝 문제 → "연습 메뉴에 모의고사 문제 포함"을 켜 두면(기본값) 파트별 연습에도 섞여 나와요. 보기 순서는 문항마다 고정된 순서로 섞여 정답 위치가 고르게 분포합니다.
