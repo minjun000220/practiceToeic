@@ -102,9 +102,9 @@ function renderAppPage(guest) {
       <div><h1 style="margin:0">📱 TOEIC 연습실 앱</h1>
       <p class="muted" style="margin:4px 0 0">휴대폰·태블릿·PC에 앱으로 설치하고 홈 화면에서 바로 공부하세요. 무료 · 앱스토어 필요 없음</p></div>
     </div>
-    ${!secure ? '<div class="banner warn">⚠️ 앱 설치는 <b>https://</b> 주소(GitHub Pages 등)에서 열었을 때만 동작해요.</div>' : ''}
+    ${!secure ? '<div class="banner warn">⚠️ 앱 설치는 <b>https://</b> 주소(Vercel 배포 주소)에서 열었을 때만 동작해요.</div>' : ''}
     ${main}
-    <div class="grid grid-2" style="margin-top:16px">
+    <div style="margin-top:16px;max-width:520px">
       <div class="card qr-card">
         <h3>📷 휴대폰으로 열기</h3>
         <p class="muted small">PC에서 보고 있다면 휴대폰 카메라로 QR을 찍어 열고, 아래 방법으로 설치하세요.</p>
@@ -114,16 +114,6 @@ function renderAppPage(guest) {
           <button class="btn" id="appCopy">📋 링크 복사</button>
           ${navigator.share ? '<button class="btn" id="appShare">📤 공유하기</button>' : ''}
         </div>
-      </div>
-      <div class="card">
-        <h3>✨ 앱으로 쓰면 좋은 점</h3>
-        <ul class="install-perks">
-          <li>🏠 홈 화면 아이콘으로 바로 실행 — 주소 입력 필요 없음</li>
-          <li>🖥️ 주소창 없는 전체 화면으로 문제 풀이에 집중</li>
-          <li>✈️ 한 번 열어 두면 인터넷이 없어도 단어·문제 학습 가능</li>
-          <li>🔐 로그인 유지 · 진도는 계정에 자동 동기화 (웹과 앱 어디서든 이어서)</li>
-          <li>⚡ 업데이트 자동 반영 — 따로 다운로드할 필요 없음</li>
-        </ul>
       </div>
     </div>
     <h2 style="margin-top:24px">설치 방법</h2>
