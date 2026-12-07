@@ -12,7 +12,7 @@ export const DATABASE_URL = process.env.DATABASE_URL || process.env.POSTGRES_URL
 export const DATA_DIR = process.env.DATA_DIR || path.resolve('data');
 
 const PG_SCHEMA = `
-CREATE TABLE IF NOT EXISTS users (
+CREATE TABLE IF NOT EXISTS toeic_users (
   id SERIAL PRIMARY KEY,
   role TEXT NOT NULL CHECK (role IN ('teacher','student')),
   username TEXT NOT NULL,
@@ -20,22 +20,22 @@ CREATE TABLE IF NOT EXISTS users (
   name TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower ON users (lower(username));
+CREATE UNIQUE INDEX IF NOT EXISTS toeic_users_username_lower ON toeic_users (lower(username));
 
-CREATE TABLE IF NOT EXISTS links (
+CREATE TABLE IF NOT EXISTS toeic_links (
   id SERIAL PRIMARY KEY,
-  teacher_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  teacher_id INTEGER NOT NULL REFERENCES toeic_users(id) ON DELETE CASCADE,
+  student_id INTEGER NOT NULL REFERENCES toeic_users(id) ON DELETE CASCADE,
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','rejected')),
   message TEXT NOT NULL DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   accepted_at TIMESTAMPTZ,
   UNIQUE (teacher_id, student_id)
 );
-CREATE INDEX IF NOT EXISTS idx_links_student ON links(student_id);
+CREATE INDEX IF NOT EXISTS idx_toeic_links_student ON toeic_links(student_id);
 
-CREATE TABLE IF NOT EXISTS userdata (
-  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+CREATE TABLE IF NOT EXISTS toeic_userdata (
+  user_id INTEGER PRIMARY KEY REFERENCES toeic_users(id) ON DELETE CASCADE,
   data TEXT NOT NULL DEFAULT '{}',
   summary TEXT NOT NULL DEFAULT '{}',
   client_updated BIGINT NOT NULL DEFAULT 0,

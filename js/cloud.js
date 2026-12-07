@@ -6,7 +6,7 @@
  * 앱 화면 스크립트도 로그인한 뒤에 불러온다.
  * ========================================================= */
 (function () {
-  const SESSION_KEY = 'toeic-session';               // 오프라인 실행용 마지막 로그인 정보
+  const SESSION_KEY = 'toeic-session-v2';               // 오프라인 실행용 마지막 로그인 정보
   const CONTENT = ['grammar', 'vocab1', 'vocab2', 'vocab3', 'vocab4', 'vocab5', 'part6', 'part7', 'listening',
     'mock1', 'mock2', 'mock3', 'mock4', 'mock5', 'hard1', 'hard2', 'hard3'];
   const APP_JS = ['js/quiz.js', 'js/plan.js', 'js/bank.js', 'js/app.js', 'js/practice.js', 'js/accounts.js'];
@@ -112,7 +112,7 @@
     async afterLogin(user, fresh) {
       Cloud.user = { uid: String(user.id), id: user.id, username: user.username };
       Cloud.profile = { name: user.name, role: user.role, username: user.username };
-      Store.useUser(String(user.id));
+      Store.useUser('u' + user.id); // 계정별 기록 키 (v2: 별도 회원 DB)
       if (!Cloud.offline) {
         try {
           const remote = await api('GET', '/api/data');
@@ -232,6 +232,7 @@
 
   /* ---------- 시작 ---------- */
   async function start() {
+    localStorage.removeItem('toeic-session'); // 이전 버전 로그인 정보 정리
     document.body.classList.add('auth-only');
     appEl().innerHTML = '<div class="landing-loading"><div class="spinner"></div><p>로그인 정보를 확인하는 중…</p></div>';
     let me;

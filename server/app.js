@@ -22,7 +22,7 @@ const CONTENT_DIR = path.resolve(__dirname, '../js/data');
 //  3) 로컬 SQLite: data 폴더에 한 번 만들어 저장
 function loadSecret() {
   if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
-  if (DATABASE_URL) return crypto.createHash('sha256').update(`toeic-practice:${DATABASE_URL}`).digest('hex');
+  if (DATABASE_URL) return crypto.createHash('sha256').update(`toeic-practice-v2:${DATABASE_URL}`).digest('hex');
   const file = path.join(DATA_DIR, '.jwt_secret');
   fs.mkdirSync(DATA_DIR, { recursive: true });
   if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8');
@@ -31,7 +31,7 @@ function loadSecret() {
   return s;
 }
 const SECRET = loadSecret();
-const COOKIE = 'toeic_token';
+const COOKIE = 'toeic_sid'; // 이전(오픽 DB와 섞였던) 로그인 쿠키는 무효
 
 export const app = express();
 app.set('trust proxy', 1);
@@ -90,7 +90,7 @@ async function currentUser(req) {
   if (!token) return null;
   try {
     const { uid } = jwt.verify(token, SECRET);
-    return (await req.db.get('SELECT * FROM users WHERE id = ?', uid)) || null;
+    return (await req.db.get('SELECT * FROM toeic_users WHERE id = ?', uid)) || null;
   } catch {
     return null;
   }
@@ -117,12 +117,12 @@ routes.post('/auth/signup', async (req, res) => {
   if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) throw new HttpError(400, '아이디는 영문/숫자 3~30자로 입력해 주세요.');
   if (!name) throw new HttpError(400, '이름을 입력해 주세요.');
   if (password.length < 6) throw new HttpError(400, '비밀번호는 6자 이상이어야 해요.');
-  if (await req.db.get('SELECT 1 AS x FROM users WHERE lower(username) = lower(?)', username)) {
+  if (await req.db.get('SELECT 1 AS x FROM toeic_users WHERE lower(username) = lower(?)', username)) {
     throw new HttpError(409, '이미 사용 중인 아이디예요.');
   }
   const hash = await bcrypt.hash(password, 10);
   const user = await req.db.get(
-    'INSERT INTO users (role, username, password_hash, name) VALUES (?, ?, ?, ?) RETURNING *',
+    'INSERT INTO toeic_users (role, username, password_hash, name) VALUES (?, ?, ?, ?) RETURNING *',
     role, username, hash, name,
   );
   setSession(req, res, user);
@@ -130,7 +130,7 @@ routes.post('/auth/signup', async (req, res) => {
 });
 
 routes.post('/auth/login', async (req, res) => {
-  const user = await req.db.get('SELECT * FROM users WHERE lower(username) = lower(?)', str(req.body.username, 40).trim());
+  const user = await req.db.get('SELECT * FROM toeic_users WHERE lower(username) = lower(?)', str(req.body.username, 40).trim());
   if (!user || !(await bcrypt.compare(str(req.body.password, 200), user.password_hash))) {
     throw new HttpError(401, '아이디 또는 비밀번호가 올바르지 않아요.');
   }
@@ -150,7 +150,7 @@ routes.get('/auth/me', async (req, res) => {
 routes.patch('/auth/me', auth, async (req, res) => {
   const name = str(req.body.name, 40).trim();
   if (!name) throw new HttpError(400, '이름을 입력해 주세요.');
-  await req.db.run('UPDATE users SET name = ? WHERE id = ?', name, req.user.id);
+  await req.db.run('UPDATE toeic_users SET name = ? WHERE id = ?', name, req.user.id);
   res.json({ user: publicUser({ ...req.user, name }) });
 });
 
@@ -158,7 +158,7 @@ routes.post('/auth/password', auth, async (req, res) => {
   const next = str(req.body.next, 200);
   if (!(await bcrypt.compare(str(req.body.current, 200), req.user.password_hash))) throw new HttpError(400, '현재 비밀번호가 맞지 않아요.');
   if (next.length < 6) throw new HttpError(400, '새 비밀번호는 6자 이상이어야 해요.');
-  await req.db.run('UPDATE users SET password_hash = ? WHERE id = ?', await bcrypt.hash(next, 10), req.user.id);
+  await req.db.run('UPDATE toeic_users SET password_hash = ? WHERE id = ?', await bcrypt.hash(next, 10), req.user.id);
   res.json({ ok: true });
 });
 
@@ -170,14 +170,14 @@ routes.get('/links', auth, async (req, res) => {
       ? await req.db.all(`
           SELECT l.id, l.status, l.message, l.created_at, l.accepted_at, l.student_id, l.teacher_id,
                  s.name AS other_name, s.username AS other_username, d.summary, d.updated_at AS synced_at
-          FROM links l JOIN users s ON s.id = l.student_id
-          LEFT JOIN userdata d ON d.user_id = l.student_id
+          FROM toeic_links l JOIN toeic_users s ON s.id = l.student_id
+          LEFT JOIN toeic_userdata d ON d.user_id = l.student_id
           WHERE l.teacher_id = ? AND l.status <> 'rejected'
           ORDER BY CASE WHEN l.status = 'pending' THEN 0 ELSE 1 END, s.name`, u.id)
       : await req.db.all(`
           SELECT l.id, l.status, l.message, l.created_at, l.accepted_at, l.student_id, l.teacher_id,
                  t.name AS other_name, t.username AS other_username
-          FROM links l JOIN users t ON t.id = l.teacher_id
+          FROM toeic_links l JOIN toeic_users t ON t.id = l.teacher_id
           WHERE l.student_id = ?
           ORDER BY l.created_at DESC`, u.id);
   for (const r of rows) {
@@ -190,42 +190,42 @@ routes.get('/links', auth, async (req, res) => {
 routes.post('/links', auth, async (req, res) => {
   if (req.user.role !== 'student') throw new HttpError(403, '학생 계정만 강사에게 요청할 수 있어요.');
   const teacher = await req.db.get(
-    "SELECT * FROM users WHERE lower(username) = lower(?) AND role = 'teacher'",
+    "SELECT * FROM toeic_users WHERE lower(username) = lower(?) AND role = 'teacher'",
     str(req.body.teacherUsername, 40).trim().replace(/^@/, ''),
   );
   if (!teacher) throw new HttpError(404, '해당 아이디의 강사를 찾을 수 없어요. 아이디를 다시 확인해 주세요.');
-  const existing = await req.db.get('SELECT * FROM links WHERE teacher_id = ? AND student_id = ?', teacher.id, req.user.id);
+  const existing = await req.db.get('SELECT * FROM toeic_links WHERE teacher_id = ? AND student_id = ?', teacher.id, req.user.id);
   const message = str(req.body.message, 200);
   if (existing) {
     if (existing.status === 'accepted') throw new HttpError(409, '이미 연결된 강사예요.');
-    await req.db.run("UPDATE links SET status = 'pending', message = ?, created_at = CURRENT_TIMESTAMP WHERE id = ?", message, existing.id);
+    await req.db.run("UPDATE toeic_links SET status = 'pending', message = ?, created_at = CURRENT_TIMESTAMP WHERE id = ?", message, existing.id);
   } else {
-    await req.db.run('INSERT INTO links (teacher_id, student_id, message) VALUES (?, ?, ?)', teacher.id, req.user.id, message);
+    await req.db.run('INSERT INTO toeic_links (teacher_id, student_id, message) VALUES (?, ?, ?)', teacher.id, req.user.id, message);
   }
   res.json({ ok: true, teacher: { name: teacher.name, username: teacher.username } });
 });
 
 routes.post('/links/:id/:action(accept|reject)', auth, teacherOnly, async (req, res) => {
-  const link = await req.db.get('SELECT * FROM links WHERE id = ? AND teacher_id = ?', Number(req.params.id) || 0, req.user.id);
+  const link = await req.db.get('SELECT * FROM toeic_links WHERE id = ? AND teacher_id = ?', Number(req.params.id) || 0, req.user.id);
   if (!link) throw new HttpError(404, '요청을 찾을 수 없어요.');
   if (req.params.action === 'accept') {
-    await req.db.run("UPDATE links SET status = 'accepted', accepted_at = CURRENT_TIMESTAMP WHERE id = ?", link.id);
+    await req.db.run("UPDATE toeic_links SET status = 'accepted', accepted_at = CURRENT_TIMESTAMP WHERE id = ?", link.id);
   } else {
-    await req.db.run("UPDATE links SET status = 'rejected' WHERE id = ?", link.id);
+    await req.db.run("UPDATE toeic_links SET status = 'rejected' WHERE id = ?", link.id);
   }
   res.json({ ok: true });
 });
 
 routes.delete('/links/:id', auth, async (req, res) => {
-  const link = await req.db.get('SELECT * FROM links WHERE id = ?', Number(req.params.id) || 0);
+  const link = await req.db.get('SELECT * FROM toeic_links WHERE id = ?', Number(req.params.id) || 0);
   if (!link || (link.teacher_id !== req.user.id && link.student_id !== req.user.id)) throw new HttpError(404, '연결을 찾을 수 없어요.');
-  await req.db.run('DELETE FROM links WHERE id = ?', link.id);
+  await req.db.run('DELETE FROM toeic_links WHERE id = ?', link.id);
   res.json({ ok: true });
 });
 
 // ---------- 학습 기록 동기화 ----------
 routes.get('/data', auth, async (req, res) => {
-  const row = await req.db.get('SELECT data, client_updated FROM userdata WHERE user_id = ?', req.user.id);
+  const row = await req.db.get('SELECT data, client_updated FROM toeic_userdata WHERE user_id = ?', req.user.id);
   res.json({ data: row ? parse(row.data) : null, updatedAt: row ? Number(row.client_updated) : 0 });
 });
 
@@ -235,7 +235,7 @@ routes.put('/data', auth, async (req, res) => {
   const summary = JSON.stringify(req.body.summary && typeof req.body.summary === 'object' ? req.body.summary : {});
   const at = Math.max(0, Math.floor(Number(req.body.updatedAt) || Date.now()));
   await req.db.run(
-    `INSERT INTO userdata (user_id, data, summary, client_updated, updated_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+    `INSERT INTO toeic_userdata (user_id, data, summary, client_updated, updated_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
      ON CONFLICT (user_id) DO UPDATE SET data = excluded.data, summary = excluded.summary,
        client_updated = excluded.client_updated, updated_at = CURRENT_TIMESTAMP`,
     req.user.id, data, summary, at,
@@ -246,11 +246,11 @@ routes.put('/data', auth, async (req, res) => {
 // 강사: 수락한 학생의 진도 요약
 routes.get('/students/:id/progress', auth, teacherOnly, async (req, res) => {
   const sid = Number(req.params.id) || 0;
-  const link = await req.db.get("SELECT id FROM links WHERE teacher_id = ? AND student_id = ? AND status = 'accepted'", req.user.id, sid);
+  const link = await req.db.get("SELECT id FROM toeic_links WHERE teacher_id = ? AND student_id = ? AND status = 'accepted'", req.user.id, sid);
   if (!link) throw new HttpError(404, '연결된 학생이 아니에요.');
   const [student, row] = await Promise.all([
-    req.db.get('SELECT * FROM users WHERE id = ?', sid),
-    req.db.get('SELECT summary, updated_at FROM userdata WHERE user_id = ?', sid),
+    req.db.get('SELECT * FROM toeic_users WHERE id = ?', sid),
+    req.db.get('SELECT summary, updated_at FROM toeic_userdata WHERE user_id = ?', sid),
   ]);
   const summary = row ? parse(row.summary) : null;
   res.json({ student: publicUser(student), linkId: link.id, progress: summary && Object.keys(summary).length ? { ...summary, syncedAt: row.updated_at } : null });

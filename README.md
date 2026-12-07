@@ -63,7 +63,7 @@ Vercel은 서버리스라 파일에 저장할 수 없어서 **Postgres 데이터
 4. **Deployments** 탭에서 최신 배포의 ⋯ → **Redeploy** (환경 변수는 다시 배포해야 적용돼요).
 5. 배포 주소 뒤에 `/api/health` 를 붙여 열어 보세요. `{"ok":true,"db":"postgres"}` 가 보이면 성공!
 
-테이블은 첫 요청 때 자동으로 만들어져요. Supabase 등 다른 Postgres도 접속 주소를 `DATABASE_URL`에 넣으면 됩니다.
+테이블은 첫 요청 때 자동으로 만들어져요. 모든 테이블 이름이 `toeic_`으로 시작해서(`toeic_users`, `toeic_links`, `toeic_userdata`) **다른 사이트(예: 오픽 수업 사이트)와 같은 데이터베이스를 써도 회원이 섞이지 않아요.** 토익 사이트 회원가입은 따로 해야 해요. Supabase 등 다른 Postgres도 접속 주소를 `DATABASE_URL`에 넣으면 됩니다.
 
 > ⚠️ GitHub 저장소가 **공개(public)** 면 저장소에서 `js/data/` 파일을 누구나 볼 수 있어요. 학습 자료를 완전히 비공개로 하려면 GitHub 저장소 **Settings → General → Danger Zone → Change visibility → Private** 으로 바꿔 주세요 (Vercel 무료 플랜도 비공개 저장소 배포 가능).
 
