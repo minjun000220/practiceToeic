@@ -146,7 +146,12 @@
     try {
       // 콘텐츠는 병렬로 받고(캐시), 실행은 순서대로
       await Promise.all(CONTENT.map(n => fetch(`/api/content/${n}.js`, { credentials: 'same-origin' }).catch(() => null)));
-      for (const n of CONTENT) await loadScript(`/api/content/${n}.js`);
+      // 추가 문제 파일(part5a~d)은 없어도 앱이 동작하므로 실패해도 건너뜀
+      const OPTIONAL = /^part5[a-d]$/;
+      for (const n of CONTENT) {
+        try { await loadScript(`/api/content/${n}.js`); }
+        catch (e) { if (OPTIONAL.test(n)) console.warn('건너뜀:', n); else throw e; }
+      }
       for (const src of APP_JS) await loadScript(src);
       appLoaded = true;
     } catch (e) {
