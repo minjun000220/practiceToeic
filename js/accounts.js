@@ -2,7 +2,8 @@
  * accounts.js — 강사 친구 추가 · 내 계정 · 강사용 학생 관리
  * (로그인한 뒤에만 불러옴. 로그인/회원가입 화면은 cloud.js)
  * ========================================================= */
-const ROLE_KO = { student: '학생', teacher: '강사' };
+const ROLE_KO = { student: '학생', teacher: '강사', admin: '최고 관리자' };
+const ROLE_ICON = { student: '🎓', teacher: '👩‍🏫', admin: '🛡️' };
 
 function relDay(dateStr) {
   if (!dateStr) return '기록 없음';
@@ -49,13 +50,14 @@ function gateBlocked() {
 
 function updateUserChrome() {
   const chip = document.getElementById('userChip');
-  const navT = document.getElementById('navTeacher');
-  const isInst = Cloud.profile && Cloud.profile.role === 'teacher';
-  if (navT) navT.hidden = !isInst;
+  const navT = document.getElementById('navTeacher'), navA = document.getElementById('navAdmin');
+  const role = Cloud.profile && Cloud.profile.role;
+  if (navT) navT.hidden = role !== 'teacher';
+  if (navA) navA.hidden = role !== 'admin';
   if (!chip) return;
   if (Cloud.user && Cloud.profile) {
     chip.hidden = false;
-    chip.innerHTML = `<a href="#/account">${isInst ? '👩‍🏫' : '🎓'} ${U.esc(Cloud.profile.name)}</a>`;
+    chip.innerHTML = `<a href="#/account">${ROLE_ICON[role] || '🎓'} ${U.esc(Cloud.profile.name)}</a>`;
   } else chip.hidden = true;
   if (typeof AppInstall !== 'undefined') AppInstall.refresh();
 }
@@ -111,15 +113,20 @@ function linkBanner() {
  * 내 계정
  * ========================================================= */
 on('/account', () => {
-  const p = Cloud.profile, isInst = p.role === 'teacher';
+  const p = Cloud.profile, isInst = p.role === 'teacher', isAdmin = p.role === 'admin';
   $app().innerHTML = `
     ${header('👤 내 계정')}
     <div class="card">
-      <div class="row"><div style="font-size:2rem">${isInst ? '👩‍🏫' : '🎓'}</div>
+      <div class="row"><div style="font-size:2rem">${ROLE_ICON[p.role] || '🎓'}</div>
         <div style="flex:1"><div style="font-weight:800;font-size:1.15rem">${U.esc(p.name)} <span class="badge blue">${ROLE_KO[p.role]}</span></div><div class="small muted">아이디 @${U.esc(p.username)}</div></div>
         <button class="btn sm" id="acRename">이름 변경</button><button class="btn sm" id="acPw">비밀번호 변경</button><button class="btn sm" id="acOut">로그아웃</button></div>
     </div>
-    ${isInst ? `
+    ${isAdmin ? `
+    <div class="card">
+      <h3 style="margin-top:0">🛡️ 최고 관리자</h3>
+      <p class="small muted">강사 가입 승인, 전체 강사·학생 현황 확인, 회원 삭제는 <a href="#/admin">관리자</a> 메뉴에서 할 수 있어요.</p>
+      <p class="small" style="margin:0">⚠️ 처음 받은 비밀번호를 쓰고 있다면 위의 <b>비밀번호 변경</b>으로 꼭 바꿔 주세요.</p>
+    </div>` : isInst ? `
     <div class="card">
       <h3 style="margin-top:0">🔑 내 강사 아이디</h3>
       <p class="small muted">학생에게 이 아이디를 알려주세요. 학생이 아이디로 친구 요청을 보내면 <a href="#/teacher">학생 관리</a>에서 수락할 수 있어요.</p>
@@ -157,7 +164,7 @@ on('/account', () => {
     try { await Cloud.removeLink(b.dataset.unlink); } catch (ex) { U.toast(Cloud.errorText(ex)); }
     route();
   }));
-  if (!isInst) bindInstructorForm('lk2', () => route());
+  if (!isInst && !isAdmin) bindInstructorForm('lk2', () => route());
 });
 
 /* =========================================================
@@ -206,13 +213,14 @@ on('/teacher', async () => {
 });
 
 on('/teacher/student/:uid', async (uid) => {
-  if (!Cloud.profile || Cloud.profile.role !== 'teacher') return go('#/account');
+  if (!Cloud.profile || !['teacher', 'admin'].includes(Cloud.profile.role)) return go('#/account');
+  const back = Cloud.profile.role === 'admin' ? '<a href="#/admin">← 관리자</a>' : '<a href="#/teacher">← 학생 관리</a>';
   $app().innerHTML = '<div class="empty">불러오는 중…</div>';
   const link = Cloud.links.find(l => l.studentUid === String(uid) && l.status === 'accepted');
   let g = null;
   try { g = await Cloud.getProgress(uid); } catch (e) { /* 권한 없음 */ }
   if (!location.hash.startsWith('#/teacher/student')) return;
-  if (!g) { $app().innerHTML = `${header('학생 정보', '', '<a href="#/teacher">← 학생 관리</a>')}<div class="empty">학습 기록이 없거나 볼 권한이 없어요.</div>`; return; }
+  if (!g) { $app().innerHTML = `${header('학생 정보', '', back)}<div class="empty">학습 기록이 없거나 볼 권한이 없어요.</div>`; return; }
   const st = g.stats || {};
   const row = (label, key) => { const s = statOf(key, st); return s.t ? barRow(label, s.c, s.t) : `<div class="bar-row"><div>${U.esc(label)}</div><div class="progress"></div><div class="small muted">-</div></div>`; };
   const cells = [];
@@ -232,7 +240,7 @@ on('/teacher/student/:uid', async (uid) => {
   ].filter(a => a.s.t >= 3).sort((a, b) => a.s.p - b.s.p).slice(0, 5);
   const mocks = Object.entries(g.mocks || {});
   $app().innerHTML = `
-    ${header(`🎓 ${U.esc((link && link.studentName) || g.name || '학생')}`, '@' + U.esc((link && link.studentUsername) || g.username || ''), '<a href="#/teacher">← 학생 관리</a>')}
+    ${header(`🎓 ${U.esc((link && link.studentName) || g.name || '학생')}`, '@' + U.esc((link && link.studentUsername) || g.username || ''), back)}
     <div class="grid grid-4">
       <div class="card"><div class="muted small">100일 플랜</div><div class="stat-num">${g.doneDays}일</div><div class="small muted">현재 Day ${g.currentDay}</div></div>
       <div class="card"><div class="muted small">마지막 학습</div><div class="stat-num" style="font-size:1.3rem">${relDay(g.lastActive)}</div><div class="small muted">연속 🔥${g.streak}일</div></div>
@@ -256,6 +264,89 @@ on('/teacher/student/:uid', async (uid) => {
     <p class="small muted" style="margin-top:20px">마지막 동기화: ${g.syncedAt ? new Date(String(g.syncedAt).replace(' ', 'T') + (/[zZ+]|\d-\d\d:\d\d$/.test(String(g.syncedAt)) ? '' : 'Z')).toLocaleString() : '-'}
       ${link ? ` · <a href="javascript:void 0" id="tUnlink">이 학생과 연결 끊기</a>` : ''}</p>`;
   document.getElementById('tUnlink')?.addEventListener('click', async () => { if (confirm('이 학생과 연결을 끊을까요?')) { await Cloud.removeLink(link.id); go('#/teacher'); } });
+});
+
+/* =========================================================
+ * 최고 관리자: 강사 가입 승인 · 전체 강사/학생 현황 · 회원 삭제
+ * ========================================================= */
+const STATUS_BADGE = { active: '<span class="badge green">승인됨</span>', pending: '<span class="badge">승인 대기</span>', rejected: '<span class="badge red">거절됨</span>' };
+const fmtDate = d => { if (!d) return '-'; const x = new Date(String(d).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(d)) ? '' : 'Z')); return isNaN(x) ? '-' : x.toLocaleDateString(); };
+
+on('/admin', async () => {
+  if (!Cloud.profile || Cloud.profile.role !== 'admin') return go('#/');
+  $app().innerHTML = `${header('🛡️ 관리자')}<div class="empty">불러오는 중…</div>`;
+  let d;
+  try { d = await Cloud.adminOverview(); }
+  catch (e) { $app().innerHTML = `${header('🛡️ 관리자')}<div class="card">불러오기 실패: ${U.esc(Cloud.errorText(e))}</div>`; return; }
+  if (location.hash !== '#/admin') return;
+  const q = (Cloud._adminQ || '').toLowerCase();
+  const users = d.users, byId = new Map(users.map(u => [u.id, u]));
+  const match = u => !q || u.name.toLowerCase().includes(q) || u.username.toLowerCase().includes(q);
+  const teachers = users.filter(u => u.role === 'teacher');
+  const students = users.filter(u => u.role === 'student');
+  const pending = teachers.filter(u => u.status === 'pending');
+  const linksOf = tid => d.links.filter(l => l.teacher_id === tid && l.status !== 'rejected');
+  const linkedIds = new Set(d.links.filter(l => l.status === 'accepted').map(l => l.student_id));
+  const loose = students.filter(s => !linkedIds.has(s.id));
+
+  const studentRow = (st, link) => {
+    const g = st.summary && st.summary.today ? st.summary : null;
+    const lastN = g && g.lastActive ? U.dayDiff(g.lastActive, U.today()) : 99;
+    return `<tr>
+      <td><a href="#/teacher/student/${st.id}"><b>${U.esc(st.name)}</b></a><div class="small muted">@${U.esc(st.username)}</div></td>
+      <td>${link ? (link.status === 'accepted' ? '<span class="badge green">연결됨</span>' : '<span class="badge">수락 대기</span>') : '<span class="badge">강사 없음</span>'}</td>
+      <td>${g ? `${g.doneDays}/100일 · Day ${g.currentDay}` : '<span class="muted small">기록 없음</span>'}</td>
+      <td>${g ? `<span class="badge ${lastN <= 1 ? 'green' : lastN <= 3 ? 'blue' : 'red'}">${relDay(g.lastActive)}</span>` : '-'}</td>
+      <td>${g && g.total ? U.pct(g.correct, g.total) + '% <span class="small muted">(' + g.total + ')</span>' : '-'}</td>
+      <td class="small muted">${fmtDate(st.createdAt)}</td>
+      <td style="white-space:nowrap"><a class="btn sm" href="#/teacher/student/${st.id}">상세</a> <button class="btn sm ghost" data-del="${st.id}">삭제</button></td></tr>`;
+  };
+  const table = rows => `<div style="overflow-x:auto"><table class="data-table"><thead><tr><th>학생</th><th>연결</th><th>100일 진도</th><th>마지막 학습</th><th>정답률</th><th>가입일</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+
+  const shownTeachers = teachers.filter(t => t.status !== 'pending').filter(t => match(t) || linksOf(t.id).some(l => match(byId.get(l.student_id) || {name:'',username:''})));
+  $app().innerHTML = `
+    ${header('🛡️ 관리자', '강사 가입 승인 · 전체 강사와 학생 현황 · 회원 삭제')}
+    <div class="grid grid-4">
+      <div class="card"><div class="muted small">강사</div><div class="stat-num">${teachers.filter(t => t.status === 'active').length}</div></div>
+      <div class="card"><div class="muted small">학생</div><div class="stat-num">${students.length}</div></div>
+      <div class="card"><div class="muted small">승인 대기</div><div class="stat-num" style="${pending.length ? 'color:var(--bad)' : ''}">${pending.length}</div></div>
+      <div class="card"><div class="muted small">강사 없는 학생</div><div class="stat-num">${loose.length}</div></div>
+    </div>
+    <h2>📬 강사 가입 승인 대기 (${pending.length})</h2>
+    ${pending.length ? `<div class="card">${pending.map(t => `
+      <div class="row" style="padding:8px 0;border-bottom:1px solid var(--border)"><div><b>${U.esc(t.name)}</b> <span class="small muted">@${U.esc(t.username)} · 가입 ${fmtDate(t.createdAt)}</span></div><span class="spacer"></span>
+      <button class="btn sm ok" data-approve="${t.id}">승인</button><button class="btn sm ghost" data-reject="${t.id}">거절</button><button class="btn sm ghost" data-del="${t.id}">삭제</button></div>`).join('')}</div>`
+      : '<p class="muted small">승인을 기다리는 강사가 없어요.</p>'}
+    <div class="row" style="margin-top:18px;gap:8px"><input type="search" id="adQ" style="flex:1;max-width:320px" placeholder="이름 / 아이디 검색" value="${U.esc(Cloud._adminQ || '')}"><button class="btn" id="adRefresh">🔄 새로고침</button></div>
+    <h2>👩‍🏫 강사별 학생 (${shownTeachers.length})</h2>
+    ${shownTeachers.map(t => {
+      const ls = linksOf(t.id).filter(l => !q || match(t) || match(byId.get(l.student_id)));
+      const acc = linksOf(t.id).filter(l => l.status === 'accepted').length;
+      return `<div class="card" style="margin-bottom:12px">
+        <div class="row"><div style="font-size:1.6rem">👩‍🏫</div><div><b style="font-size:1.05rem">${U.esc(t.name)}</b> <span class="small muted">@${U.esc(t.username)}</span> ${STATUS_BADGE[t.status] || ''}
+          <div class="small muted">학생 ${acc}명${linksOf(t.id).length > acc ? ` · 수락 대기 ${linksOf(t.id).length - acc}명` : ''} · 가입 ${fmtDate(t.createdAt)}</div></div>
+          <span class="spacer"></span>
+          ${t.status === 'rejected' ? `<button class="btn sm ok" data-approve="${t.id}">승인</button>` : ''}
+          <button class="btn sm ghost" data-del="${t.id}">강사 삭제</button></div>
+        ${ls.length ? table(ls.map(l => byId.get(l.student_id) ? studentRow(byId.get(l.student_id), l) : '').join('')) : '<p class="muted small" style="margin:8px 0 0">연결된 학생이 없어요.</p>'}
+      </div>`;
+    }).join('') || '<div class="empty">강사가 없어요.</div>'}
+    <h2>🎓 강사와 연결되지 않은 학생 (${loose.filter(match).length})</h2>
+    ${loose.filter(match).length ? `<div class="card">${table(loose.filter(match).map(st => studentRow(st, d.links.find(l => l.student_id === st.id && l.status === 'pending'))).join(''))}</div>` : '<p class="muted small">없어요.</p>'}`;
+
+  const qi = document.getElementById('adQ');
+  qi.addEventListener('change', () => { Cloud._adminQ = qi.value.trim(); route(); });
+  document.getElementById('adRefresh').addEventListener('click', () => route());
+  const act = (sel, fn) => $app().querySelectorAll(sel).forEach(b => b.addEventListener('click', async () => {
+    try { if (await fn(b) !== false) route(); } catch (e) { U.toast(Cloud.errorText(e)); }
+  }));
+  act('[data-approve]', b => Cloud.adminSetStatus(b.dataset.approve, 'approve').then(() => U.toast('강사 가입을 승인했어요')));
+  act('[data-reject]', b => confirm('이 강사의 가입을 거절할까요?') ? Cloud.adminSetStatus(b.dataset.reject, 'reject') : false);
+  act('[data-del]', b => {
+    const u = byId.get(+b.dataset.del);
+    if (!u || !confirm(`${u.name}(@${u.username}) ${ROLE_KO[u.role]} 계정을 삭제할까요?\n학습 기록과 강사·학생 연결이 모두 지워지고 되돌릴 수 없어요.`)) return false;
+    return Cloud.adminDeleteUser(u.id).then(() => U.toast('계정을 삭제했어요'));
+  });
 });
 
 on('/app', () => renderAppPage(false));

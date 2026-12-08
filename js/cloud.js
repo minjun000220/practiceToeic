@@ -33,7 +33,7 @@
 
   /* ---------- 링크(친구) 모양을 화면에서 쓰기 좋게 ---------- */
   function mapLink(l) {
-    const teacherView = Cloud.profile.role === 'teacher';
+    const teacherView = Cloud.profile.role !== 'student';
     return {
       id: l.id, status: l.status, message: l.message || '',
       instructorName: teacherView ? Cloud.profile.name : l.other_name,
@@ -92,6 +92,10 @@
     async acceptLink(id) { await api('POST', `/api/links/${id}/accept`); await Cloud.loadLinks(); },
     async rejectLink(id) { await api('POST', `/api/links/${id}/reject`); await Cloud.loadLinks(); },
     async removeLink(id) { await api('DELETE', `/api/links/${id}`); await Cloud.loadLinks(); },
+    /* ----- 최고 관리자 ----- */
+    adminOverview() { return api('GET', '/api/admin/overview'); },
+    adminSetStatus(id, action) { return api('POST', `/api/admin/users/${id}/${action}`); },
+    adminDeleteUser(id) { return api('DELETE', `/api/admin/users/${id}`); },
     async getProgress(uid) { return (await api('GET', `/api/students/${encodeURIComponent(uid)}/progress`)).progress; },
 
     /* ----- 학습 기록 동기화 ----- */
@@ -111,7 +115,9 @@
     /** 로그인 성공 → 기록 동기화 → 회원 전용 콘텐츠와 앱 불러오기 */
     async afterLogin(user, fresh) {
       Cloud.user = { uid: String(user.id), id: user.id, username: user.username };
-      Cloud.profile = { name: user.name, role: user.role, username: user.username };
+      Cloud.profile = { name: user.name, role: user.role, username: user.username, status: user.status || 'active' };
+      // 관리자 승인 전(또는 거절된) 강사: 학습 자료를 불러오지 않고 안내 화면만
+      if (Cloud.profile.status !== 'active') { Cloud.authKnown = true; localStorage.removeItem(SESSION_KEY); return renderPending(); }
       Store.useUser('u' + user.id); // 계정별 기록 키 (v2: 별도 회원 DB)
       if (!Cloud.offline) {
         try {
@@ -210,7 +216,7 @@
       role = b.dataset.role;
       appEl().querySelectorAll('[data-role]').forEach(x => x.classList.toggle('on', x === b));
       document.getElementById('roleHelp').textContent = role === 'teacher'
-        ? '학생이 내 아이디로 친구 요청을 보내면 수락하고 진도를 확인해요.'
+        ? '강사 계정은 관리자 승인 후 사용할 수 있어요. 승인되면 학생의 친구 요청을 받아 진도를 확인해요.'
         : '가입 후 강사님 아이디로 친구 요청을 보내요.';
     }));
     const err = document.getElementById('aErr');
@@ -227,6 +233,30 @@
       }
     });
     if (window.AppInstall) AppInstall.refresh();
+  }
+
+  /* 강사 가입 후 관리자 승인 대기 · 거절 화면 */
+  function renderPending() {
+    document.body.classList.add('landing', 'auth-only');
+    const rejected = Cloud.profile.status === 'rejected';
+    appEl().innerHTML = `<div class="landing-wrap single"><div class="landing-card">
+      <div style="font-size:2.4rem">${rejected ? '🚫' : '⏳'}</div>
+      <h2>${rejected ? '가입이 승인되지 않았어요' : '관리자 승인을 기다리는 중이에요'}</h2>
+      <p>${esc(Cloud.profile.name)} 강사님(@${esc(Cloud.profile.username)}), ${rejected
+        ? '관리자가 강사 계정 가입을 승인하지 않았어요. 자세한 내용은 관리자에게 문의해 주세요.'
+        : '강사 계정은 <b>관리자가 승인한 뒤</b>에 사용할 수 있어요. 승인되면 이 화면에서 바로 시작할 수 있어요.'}</p>
+      ${rejected ? '' : '<button class="btn primary block" id="pdCheck">🔄 승인되었는지 확인</button>'}
+      <button class="btn block" id="pdOut">로그아웃</button></div></div>`;
+    document.getElementById('pdCheck')?.addEventListener('click', async e => {
+      e.target.disabled = true; e.target.textContent = '확인 중…';
+      try {
+        const me = await api('GET', '/api/auth/me');
+        if (me.user && (me.user.status || 'active') === 'active') return Cloud.afterLogin(me.user, true);
+        U.toast('아직 승인되지 않았어요');
+      } catch (ex) { U.toast(Cloud.errorText(ex)); }
+      e.target.disabled = false; e.target.textContent = '🔄 승인되었는지 확인';
+    });
+    document.getElementById('pdOut').addEventListener('click', () => Cloud.signOut());
   }
 
   function renderError(title, text) {

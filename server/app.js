@@ -59,10 +59,29 @@ app.use('/api', (_req, res, next) => {
   next();
 });
 
+// 최고 관리자 계정: 비밀번호는 코드에 두지 않고 서버 환경 변수(ADMIN_PASSWORD)로만 받아요.
+const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'minjun0220';
+let adminReady = null;
+async function ensureAdmin(db) {
+  const pw = process.env.ADMIN_PASSWORD, hash = process.env.ADMIN_PASSWORD_HASH;
+  const u = await db.get('SELECT * FROM toeic_users WHERE lower(username) = lower(?)', ADMIN_USERNAME);
+  if (u && Number(u.is_admin)) return; // 이미 관리자 (비밀번호를 바꿨어도 덮어쓰지 않음)
+  if (!pw && !hash) { console.warn('ADMIN_PASSWORD 환경 변수가 없어 관리자 계정을 만들지 않았어요.'); return; }
+  const ph = hash || await bcrypt.hash(pw, 10);
+  if (u) {
+    // 같은 아이디로 가입된 일반 계정이 있으면 관리자로 바꾸고 비밀번호를 환경 변수 값으로 바꿈
+    await db.run("UPDATE toeic_users SET is_admin = 1, status = 'active', role = 'teacher', password_hash = ? WHERE id = ?", ph, u.id);
+  } else {
+    await db.run("INSERT INTO toeic_users (role, username, password_hash, name, status, is_admin) VALUES ('teacher', ?, ?, '관리자', 'active', 1)", ADMIN_USERNAME, ph);
+  }
+}
+
 // 요청마다 DB 준비
 app.use('/api', async (req, _res, next) => {
   try {
     req.db = await getDb();
+    if (!adminReady) adminReady = ensureAdmin(req.db).catch((e) => { adminReady = null; throw e; });
+    await adminReady;
     next();
   } catch (e) {
     console.error('DB 연결 실패:', e);
@@ -70,7 +89,9 @@ app.use('/api', async (req, _res, next) => {
   }
 });
 
-const publicUser = (u) => u && { id: u.id, role: u.role, username: u.username, name: u.name };
+// role: student · teacher · admin(최고 관리자)   status: active · pending(승인 대기) · rejected
+const isAdmin = (u) => !!(u && Number(u.is_admin));
+const publicUser = (u) => u && { id: u.id, role: isAdmin(u) ? 'admin' : u.role, username: u.username, name: u.name, status: u.status || 'active' };
 const str = (v, max = 20000) => (typeof v === 'string' ? v.slice(0, max) : '');
 const parse = (s) => { try { return JSON.parse(s); } catch { return null; } };
 
@@ -108,6 +129,19 @@ function teacherOnly(req, _res, next) {
   next();
 }
 
+// 승인된 계정만 (관리자 승인 대기 중인 강사는 학습 자료·친구 기능 사용 불가)
+function activeOnly(req, _res, next) {
+  const st = req.user.status || 'active';
+  if (st === 'pending') throw new HttpError(403, '관리자 승인을 기다리는 중이에요.');
+  if (st !== 'active') throw new HttpError(403, '가입이 승인되지 않은 계정이에요.');
+  next();
+}
+
+function adminOnly(req, _res, next) {
+  if (!isAdmin(req.user)) throw new HttpError(403, '관리자만 할 수 있어요.');
+  next();
+}
+
 // ---------- 회원 ----------
 routes.post('/auth/signup', async (req, res) => {
   const role = req.body.role === 'teacher' ? 'teacher' : 'student';
@@ -115,15 +149,17 @@ routes.post('/auth/signup', async (req, res) => {
   const name = str(req.body.name, 40).trim();
   const password = str(req.body.password, 200);
   if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) throw new HttpError(400, '아이디는 영문/숫자 3~30자로 입력해 주세요.');
+  if (username.toLowerCase() === ADMIN_USERNAME.toLowerCase()) throw new HttpError(409, '이미 사용 중인 아이디예요.');
   if (!name) throw new HttpError(400, '이름을 입력해 주세요.');
   if (password.length < 6) throw new HttpError(400, '비밀번호는 6자 이상이어야 해요.');
   if (await req.db.get('SELECT 1 AS x FROM toeic_users WHERE lower(username) = lower(?)', username)) {
     throw new HttpError(409, '이미 사용 중인 아이디예요.');
   }
   const hash = await bcrypt.hash(password, 10);
+  // 강사는 관리자 승인 후 사용 가능, 학생은 바로 사용
   const user = await req.db.get(
-    'INSERT INTO toeic_users (role, username, password_hash, name) VALUES (?, ?, ?, ?) RETURNING *',
-    role, username, hash, name,
+    'INSERT INTO toeic_users (role, username, password_hash, name, status) VALUES (?, ?, ?, ?, ?) RETURNING *',
+    role, username, hash, name, role === 'teacher' ? 'pending' : 'active',
   );
   setSession(req, res, user);
   res.json({ user: publicUser(user) });
@@ -163,7 +199,7 @@ routes.post('/auth/password', auth, async (req, res) => {
 });
 
 // ---------- 친구 요청 (학생 → 강사) ----------
-routes.get('/links', auth, async (req, res) => {
+routes.get('/links', auth, activeOnly, async (req, res) => {
   const u = req.user;
   const rows =
     u.role === 'teacher'
@@ -187,10 +223,10 @@ routes.get('/links', auth, async (req, res) => {
   res.json({ links: rows });
 });
 
-routes.post('/links', auth, async (req, res) => {
+routes.post('/links', auth, activeOnly, async (req, res) => {
   if (req.user.role !== 'student') throw new HttpError(403, '학생 계정만 강사에게 요청할 수 있어요.');
   const teacher = await req.db.get(
-    "SELECT * FROM toeic_users WHERE lower(username) = lower(?) AND role = 'teacher'",
+    "SELECT * FROM toeic_users WHERE lower(username) = lower(?) AND role = 'teacher' AND status = 'active' AND is_admin = 0",
     str(req.body.teacherUsername, 40).trim().replace(/^@/, ''),
   );
   if (!teacher) throw new HttpError(404, '해당 아이디의 강사를 찾을 수 없어요. 아이디를 다시 확인해 주세요.');
@@ -205,7 +241,7 @@ routes.post('/links', auth, async (req, res) => {
   res.json({ ok: true, teacher: { name: teacher.name, username: teacher.username } });
 });
 
-routes.post('/links/:id/:action(accept|reject)', auth, teacherOnly, async (req, res) => {
+routes.post('/links/:id/:action(accept|reject)', auth, activeOnly, teacherOnly, async (req, res) => {
   const link = await req.db.get('SELECT * FROM toeic_links WHERE id = ? AND teacher_id = ?', Number(req.params.id) || 0, req.user.id);
   if (!link) throw new HttpError(404, '요청을 찾을 수 없어요.');
   if (req.params.action === 'accept') {
@@ -216,7 +252,7 @@ routes.post('/links/:id/:action(accept|reject)', auth, teacherOnly, async (req, 
   res.json({ ok: true });
 });
 
-routes.delete('/links/:id', auth, async (req, res) => {
+routes.delete('/links/:id', auth, activeOnly, async (req, res) => {
   const link = await req.db.get('SELECT * FROM toeic_links WHERE id = ?', Number(req.params.id) || 0);
   if (!link || (link.teacher_id !== req.user.id && link.student_id !== req.user.id)) throw new HttpError(404, '연결을 찾을 수 없어요.');
   await req.db.run('DELETE FROM toeic_links WHERE id = ?', link.id);
@@ -224,12 +260,12 @@ routes.delete('/links/:id', auth, async (req, res) => {
 });
 
 // ---------- 학습 기록 동기화 ----------
-routes.get('/data', auth, async (req, res) => {
+routes.get('/data', auth, activeOnly, async (req, res) => {
   const row = await req.db.get('SELECT data, client_updated FROM toeic_userdata WHERE user_id = ?', req.user.id);
   res.json({ data: row ? parse(row.data) : null, updatedAt: row ? Number(row.client_updated) : 0 });
 });
 
-routes.put('/data', auth, async (req, res) => {
+routes.put('/data', auth, activeOnly, async (req, res) => {
   const data = req.body.data && typeof req.body.data === 'object' ? JSON.stringify(req.body.data) : null;
   if (!data) throw new HttpError(400, '저장할 기록이 없어요.');
   const summary = JSON.stringify(req.body.summary && typeof req.body.summary === 'object' ? req.body.summary : {});
@@ -244,9 +280,12 @@ routes.put('/data', auth, async (req, res) => {
 });
 
 // 강사: 수락한 학생의 진도 요약
-routes.get('/students/:id/progress', auth, teacherOnly, async (req, res) => {
+routes.get('/students/:id/progress', auth, activeOnly, teacherOnly, async (req, res) => {
   const sid = Number(req.params.id) || 0;
-  const link = await req.db.get("SELECT id FROM toeic_links WHERE teacher_id = ? AND student_id = ? AND status = 'accepted'", req.user.id, sid);
+  // 관리자는 모든 학생을 볼 수 있음
+  const link = isAdmin(req.user)
+    ? (await req.db.get("SELECT id FROM toeic_links WHERE student_id = ? AND status = 'accepted' ORDER BY id LIMIT 1", sid)) || { id: null }
+    : await req.db.get("SELECT id FROM toeic_links WHERE teacher_id = ? AND student_id = ? AND status = 'accepted'", req.user.id, sid);
   if (!link) throw new HttpError(404, '연결된 학생이 아니에요.');
   const [student, row] = await Promise.all([
     req.db.get('SELECT * FROM toeic_users WHERE id = ?', sid),
@@ -256,9 +295,45 @@ routes.get('/students/:id/progress', auth, teacherOnly, async (req, res) => {
   res.json({ student: publicUser(student), linkId: link.id, progress: summary && Object.keys(summary).length ? { ...summary, syncedAt: row.updated_at } : null });
 });
 
+// ---------- 최고 관리자 ----------
+// 전체 강사(승인 상태 포함) · 학생 · 연결 · 학생 진도 요약
+routes.get('/admin/overview', auth, adminOnly, async (req, res) => {
+  const [users, links, data] = await Promise.all([
+    req.db.all('SELECT id, role, username, name, status, is_admin, created_at FROM toeic_users ORDER BY created_at DESC'),
+    req.db.all('SELECT id, teacher_id, student_id, status, message, created_at, accepted_at FROM toeic_links'),
+    req.db.all('SELECT user_id, summary, updated_at FROM toeic_userdata'),
+  ]);
+  const sum = new Map(data.map((d) => [d.user_id, { ...(parse(d.summary) || {}), syncedAt: d.updated_at }]));
+  res.json({
+    users: users.filter((u) => !Number(u.is_admin)).map((u) => ({
+      id: u.id, role: u.role, username: u.username, name: u.name, status: u.status || 'active', createdAt: u.created_at,
+      summary: u.role === 'student' ? sum.get(u.id) || null : undefined,
+    })),
+    links,
+  });
+});
+
+routes.post('/admin/users/:id/:action(approve|reject)', auth, adminOnly, async (req, res) => {
+  const u = await req.db.get('SELECT * FROM toeic_users WHERE id = ?', Number(req.params.id) || 0);
+  if (!u || isAdmin(u)) throw new HttpError(404, '회원을 찾을 수 없어요.');
+  await req.db.run('UPDATE toeic_users SET status = ? WHERE id = ?', req.params.action === 'approve' ? 'active' : 'rejected', u.id);
+  res.json({ ok: true });
+});
+
+// 회원 삭제 (연결·학습 기록도 함께 삭제됨)
+routes.delete('/admin/users/:id', auth, adminOnly, async (req, res) => {
+  const u = await req.db.get('SELECT * FROM toeic_users WHERE id = ?', Number(req.params.id) || 0);
+  if (!u) throw new HttpError(404, '회원을 찾을 수 없어요.');
+  if (isAdmin(u)) throw new HttpError(400, '관리자 계정은 삭제할 수 없어요.');
+  await req.db.run('DELETE FROM toeic_links WHERE teacher_id = ? OR student_id = ?', u.id, u.id);
+  await req.db.run('DELETE FROM toeic_userdata WHERE user_id = ?', u.id);
+  await req.db.run('DELETE FROM toeic_users WHERE id = ?', u.id);
+  res.json({ ok: true });
+});
+
 // ---------- 회원 전용 학습 콘텐츠 ----------
 const contentCache = new Map();
-routes.get('/content/:name', auth, async (req, res) => {
+routes.get('/content/:name', auth, activeOnly, async (req, res) => {
   const m = /^([a-z0-9]+)\.js$/.exec(req.params.name);
   if (!m) throw new HttpError(404, 'Not found');
   let body = contentCache.get(m[1]);

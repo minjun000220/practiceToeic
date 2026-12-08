@@ -38,6 +38,8 @@
 - **회원가입**: 아이디(영문/숫자 3~30자) + 비밀번호(6자 이상) + 이름. 가입할 때 **학생 / 강사**를 고릅니다.
 - **학생**: 가입 후 **강사님 아이디로 친구 요청**을 보내야 학습을 시작할 수 있어요(한마디 메시지 선택). 강사가 수락하면 진도가 공유되고, 거절되면 다시 요청할 수 있어요.
 - **강사**: `학생 관리`에서 친구 요청을 수락/거절하고, 학생별 100일 진도·Day별 점수·유형별 정답률·약한 유형·마지막 학습일·모의고사 점수를 봅니다. 학생에게는 **내 강사 아이디**를 알려 주면 돼요.
+- **강사 가입 승인**: 새로 가입한 강사 계정은 **최고 관리자가 승인해야** 사용할 수 있어요(승인 전에는 대기 화면만 보여요). 학생은 바로 가입돼요. 이 기능 이전에 가입한 계정은 그대로 사용할 수 있어요.
+- **최고 관리자**: 서버 환경 변수 `ADMIN_PASSWORD`를 설정하면 아이디 `minjun0220`(또는 `ADMIN_USERNAME`) 관리자 계정이 자동으로 만들어져요. 비밀번호는 코드에 넣지 않아요. `🛡️ 관리자` 메뉴에서 강사 가입 승인/거절, 모든 강사와 강사별 학생 진도 확인, 강사·학생 계정 삭제를 할 수 있어요.
 - 학습 기록은 계정(DB)에 자동 저장돼서 다른 기기에서 로그인해도 이어집니다. 한 번 로그인한 기기는 오프라인에서도 열려요. 로그아웃하면 그 기기에 캐시된 학습 자료를 지워요.
 - 로그인은 httpOnly 쿠키(JWT, 30일)로 유지되고, 비밀번호는 bcrypt로 해시해서 저장해요. **수락한 강사만** 학생 진도를 볼 수 있어요.
 
@@ -59,8 +61,9 @@ Vercel은 서버리스라 파일에 저장할 수 없어서 **Postgres 데이터
 1. Vercel 대시보드에서 프로젝트를 열고 **Storage** 탭 → **Create Database** → **Neon (Serverless Postgres)** 선택. 지역은 **Singapore**를 권장(함수 지역 `sin1`과 같게).
    - 만들 때 이 프로젝트에 **Connect** 하면 `DATABASE_URL` 환경 변수가 자동으로 추가돼요.
 2. (권장) **Settings → Environment Variables** 에 `JWT_SECRET` 추가 — 길고 무작위인 아무 문자열.
-3. **Settings → Build and Deployment**: Framework Preset `Other`, **Root Directory는 비워 두세요**. 빌드 명령·출력 폴더는 `vercel.json`이 지정해요(`npm run build` → `public/`).
-4. **Deployments** 탭에서 최신 배포의 ⋯ → **Redeploy** (환경 변수는 다시 배포해야 적용돼요).
+3. **Settings → Environment Variables** 에 `ADMIN_PASSWORD` 추가 — 최고 관리자(`minjun0220`) 비밀번호. 추가한 뒤 **Redeploy** 해야 적용돼요.
+4. **Settings → Build and Deployment**: Framework Preset `Other`, **Root Directory는 비워 두세요**. 빌드 명령·출력 폴더는 `vercel.json`이 지정해요(`npm run build` → `public/`).
+5. **Deployments** 탭에서 최신 배포의 ⋯ → **Redeploy** (환경 변수는 다시 배포해야 적용돼요).
 5. 배포 주소 뒤에 `/api/health` 를 붙여 열어 보세요. `{"ok":true,"db":"postgres"}` 가 보이면 성공!
 
 테이블은 첫 요청 때 자동으로 만들어져요. 모든 테이블 이름이 `toeic_`으로 시작해서(`toeic_users`, `toeic_links`, `toeic_userdata`) **다른 사이트(예: 오픽 수업 사이트)와 같은 데이터베이스를 써도 회원이 섞이지 않아요.** 토익 사이트 회원가입은 따로 해야 해요. Supabase 등 다른 Postgres도 접속 주소를 `DATABASE_URL`에 넣으면 됩니다.
@@ -80,6 +83,7 @@ npm start          # http://localhost:3000
 |---|---|
 | `DATABASE_URL` | Postgres 접속 주소 (`POSTGRES_URL`도 인식). 없으면 SQLite. Vercel에서는 필수 |
 | `JWT_SECRET` | 로그인 토큰 서명 키 (권장). 비우면 Postgres일 땐 DB 주소에서 만들고, SQLite일 땐 `data/.jwt_secret` 파일을 만들어 씀 |
+| `ADMIN_PASSWORD` | 최고 관리자 비밀번호. 있으면 관리자 계정(`ADMIN_USERNAME`, 기본 `minjun0220`)을 처음 한 번 만들어요. 이미 만들어진 뒤에는 바꿔도 덮어쓰지 않아요 |
 | `PORT` / `DATA_DIR` | 로컬 서버 포트(기본 3000) / SQLite 저장 폴더(기본 `./data`) |
 
 > 🔊 음성은 브라우저의 음성 합성(Web Speech API)을 사용합니다. Chrome·Edge·Safari 최신 버전을 권장해요.

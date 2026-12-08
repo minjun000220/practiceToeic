@@ -43,6 +43,14 @@ CREATE TABLE IF NOT EXISTS toeic_userdata (
 );
 `;
 
+// 나중에 추가된 컬럼 (기존 회원은 기본값 = 승인됨, 일반 회원)
+//  status: active(승인됨) · pending(관리자 승인 대기 — 새로 가입한 강사) · rejected(승인 거절)
+//  is_admin: 최고 관리자
+const MIGRATIONS = [
+  "ALTER TABLE toeic_users ADD COLUMN status TEXT NOT NULL DEFAULT 'active'",
+  'ALTER TABLE toeic_users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0',
+];
+
 const SQLITE_SCHEMA = PG_SCHEMA
   .replace(/SERIAL PRIMARY KEY/g, 'INTEGER PRIMARY KEY AUTOINCREMENT')
   .replace(/TIMESTAMPTZ/g, 'TEXT');
@@ -60,7 +68,7 @@ async function makePg() {
     ssl: local || /sslmode=disable/.test(DATABASE_URL) ? false : { rejectUnauthorized: false },
     max: 3,
   });
-  await pool.query(PG_SCHEMA);
+  await pool.query(PG_SCHEMA + MIGRATIONS.map((m) => m.replace('ADD COLUMN', 'ADD COLUMN IF NOT EXISTS')).join(';\n') + ';');
   return {
     kind: 'postgres',
     all: async (sql, ...p) => (await pool.query(toPg(sql), p)).rows,
@@ -75,6 +83,10 @@ async function makeSqlite() {
   const raw = new DatabaseSync(path.join(DATA_DIR, 'toeic.db'));
   raw.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   raw.exec(SQLITE_SCHEMA);
+  for (const sql of MIGRATIONS) {
+    const [, table, col] = sql.match(/ALTER TABLE (\w+) ADD COLUMN (\w+)/);
+    if (!raw.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col)) raw.exec(sql);
+  }
   return {
     kind: 'sqlite',
     all: async (sql, ...p) => raw.prepare(sql).all(...p),
