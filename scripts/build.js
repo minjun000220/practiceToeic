@@ -10,6 +10,7 @@ fs.rmSync(out, { recursive: true, force: true });
 let n = 0;
 const copy = (rel) => {
   const src = path.join(root, rel);
+  if (!fs.existsSync(src)) return;
   if (fs.statSync(src).isDirectory()) return fs.readdirSync(src).forEach((f) => copy(path.posix.join(rel, f)));
   if (isPrivate('/' + rel)) return;
   fs.mkdirSync(path.dirname(path.join(out, rel)), { recursive: true });

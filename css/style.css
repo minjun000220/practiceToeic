@@ -350,3 +350,13 @@ kbd { background: var(--surface-2); border: 1px solid var(--border); border-radi
   .landing-hero h1 { font-size: 28px; }
   .landing-card { margin: 8px auto 40px; padding: 28px 22px; }
 }
+
+/* Part 1 사진 묘사 */
+.p1-photo { margin: 0; text-align: center; }
+.p1-photo img { max-width: 100%; max-height: 62vh; border-radius: 10px; display: block; margin: 0 auto; }
+.p1-photo figcaption { font-size: .7rem; color: var(--muted); margin-top: 4px; text-align: right; }
+.p1-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.p1-thumb { position: relative; display: block; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); aspect-ratio: 4/3; background: var(--surface); }
+.p1-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.p1-thumb .badge, .p1-thumb .lv { position: absolute; bottom: 6px; }
+.p1-thumb .badge { left: 6px; } .p1-thumb .lv { right: 6px; }

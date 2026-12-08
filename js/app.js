@@ -71,6 +71,7 @@ on('/', () => {
   const areas = [
     ...GRAMMAR.map(g => ({ name: 'Part 5 · ' + g.title.split(' (')[0], s: statOf('p5:' + g.id), href: '#/do/p5/' + g.id })),
     ...Object.entries(P7_TYPES).map(([k, v]) => ({ name: 'Part 7 · ' + v.name, s: statOf('p7:' + k), href: '#/do/p7/' + k })),
+    { name: 'Part 1 사진', s: statOf('lc:p1'), href: '#/do/lc/p1' },
     { name: 'Part 2 응답', s: statOf('lc:p2'), href: '#/do/lc/p2' },
     { name: '받아쓰기', s: statOf('lc:dict'), href: '#/do/lc/dict' },
   ].filter(a => a.s.t >= 3).sort((a, b) => a.s.p - b.s.p).slice(0, 4);
@@ -101,7 +102,7 @@ on('/', () => {
       <a class="tile" href="#/plan"><div class="t-icon">📅</div><div class="t-title">100일 플랜 전체 보기</div><div class="t-desc">Day 1~100 진도와 점수를 한눈에</div></a>
       <a class="tile" href="#/vocab"><div class="t-icon">🔤</div><div class="t-title">어휘 단어장 (1,000단어)</div><div class="t-desc">플래시카드 · 발음 듣기 · 간격 반복 복습</div></a>
       <a class="tile" href="#/grammar"><div class="t-icon">📖</div><div class="t-title">문법 개념 16개</div><div class="t-desc">핵심 개념 + 암기카드 + 유형 문제</div></a>
-      <a class="tile" href="#/listening"><div class="t-icon">🎧</div><div class="t-title">듣기 훈련</div><div class="t-desc">Part 2·3·4 · 단어 듣기 · 받아쓰기</div></a>
+      <a class="tile" href="#/listening"><div class="t-icon">🎧</div><div class="t-title">듣기 훈련</div><div class="t-desc">Part 1·2·3·4 · 단어 듣기 · 받아쓰기</div></a>
       <a class="tile" href="#/part7"><div class="t-icon">📰</div><div class="t-title">Part 7 유형별</div><div class="t-desc">목적 · 세부 · 추론 · 동의어 · 문장삽입 · 연계</div></a>
       <a class="tile" href="#/test"><div class="t-icon">⏱️</div><div class="t-title">미니 모의고사</div><div class="t-desc">LC + RC 실전 타이머 모드</div></a>
     </div>`;
@@ -161,7 +162,7 @@ on('/day/:n', (nStr) => {
     <div class="steps">
       ${step(1, s.words, `#/vocab/day/${n}`, '📖 오늘의 단어 10개 외우기', '발음 듣기 · 가리고 외우기 · 플래시카드')}
       ${step(2, s.vocabTest != null, `#/do/day-vocab/${n}`, '🔤 단어 테스트', `뜻 고르기 · 단어 고르기 · 듣고 뜻 고르기 (${info.review ? 20 : 10}문제)`, s.vocabTest != null ? `<span class="badge green">${s.vocabTest}점</span>` : '')}
-      ${step(3, s.listen != null, `#/do/day-listen/${n}`, '🎧 듣기 훈련', `Part 2 ×3${info.p34 >= 0 ? ' · Part 3/4 1세트' : ''} · 받아쓰기 ×2`, s.listen != null ? `<span class="badge green">${s.listen}점</span>` : '')}
+      ${step(3, s.listen != null, `#/do/day-listen/${n}`, '🎧 듣기 훈련', `Part 1 ×1 · Part 2 ×3${info.p34 >= 0 ? ' · Part 3/4 1세트' : ''} · 받아쓰기 ×2`, s.listen != null ? `<span class="badge green">${s.listen}점</span>` : '')}
       ${step(4, s.grammar, `#/grammar/${info.grammar.id}?day=${n}`, `✏️ 문법 개념: ${U.esc(info.grammar.title)}`, U.esc(info.grammar.summary))}
       ${step(5, s.practice != null, `#/do/day-practice/${n}`, '📝 오늘의 실전 문제', `Part 5 문법 6 · 어휘 3 · ${info.rc.kind === 'p6' ? 'Part 6 장문 1세트' : 'Part 7 독해 1세트'}`, s.practice != null ? `<span class="badge green">${s.practice}점</span>` : '')}
     </div>
@@ -523,7 +524,7 @@ on('/stats', () => {
     <div class="card"><div class="heat" style="max-width:420px">${cells.join('')}</div><div class="small muted" style="margin-top:6px">진할수록 많이 푼 날 · 연속 학습 🔥 ${Store.streak()}일</div></div>
     <h2>영역별 정답률</h2>
     <div class="card">
-      ${row('단어 뜻', 'vocab')}${row('LC 단어 듣기', 'lc:word')}${row('LC 받아쓰기', 'lc:dict')}${row('LC Part 2', 'lc:p2')}${row('LC Part 3·4', 'lc:p34')}
+      ${row('단어 뜻', 'vocab')}${row('LC 단어 듣기', 'lc:word')}${row('LC 받아쓰기', 'lc:dict')}${row('LC Part 1', 'lc:p1')}${row('LC Part 2', 'lc:p2')}${row('LC Part 3·4', 'lc:p34')}
       ${row('Part 5 어휘', 'p5:vocab')}${row('Part 6', 'p6')}
     </div>
     <h2>Part 5 문법 유형별</h2>

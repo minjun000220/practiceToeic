@@ -236,7 +236,7 @@ on('/teacher/student/:uid', async (uid) => {
   const areas = [
     ...GRAMMAR.map(x => ({ n: 'Part 5 · ' + x.title.split(' (')[0], s: statOf('p5:' + x.id, st) })),
     ...Object.entries(P7_TYPES).map(([k, v]) => ({ n: 'Part 7 · ' + v.name, s: statOf('p7:' + k, st) })),
-    { n: 'Part 2', s: statOf('lc:p2', st) }, { n: 'Part 3·4', s: statOf('lc:p34', st) }, { n: 'Part 6', s: statOf('p6', st) },
+    { n: 'Part 1', s: statOf('lc:p1', st) }, { n: 'Part 2', s: statOf('lc:p2', st) }, { n: 'Part 3·4', s: statOf('lc:p34', st) }, { n: 'Part 6', s: statOf('p6', st) },
   ].filter(a => a.s.t >= 3).sort((a, b) => a.s.p - b.s.p).slice(0, 5);
   const mocks = Object.entries(g.mocks || {});
   $app().innerHTML = `
@@ -256,7 +256,7 @@ on('/teacher/student/:uid', async (uid) => {
     <div class="card">${mocks.length ? mocks.map(([id, m]) => `<div class="row small" style="padding:5px 0;border-bottom:1px solid var(--border)"><b>${U.esc(m.title || id)}</b><span>최고 ${m.best}점</span><span class="muted">(LC ${m.lastLC ?? '-'} · RC ${m.lastRC ?? '-'})</span><span class="spacer"></span><span class="muted">${m.date || ''} · ${m.count || 1}회 응시</span></div>`).join('') : '<p class="muted small">아직 응시하지 않았어요.</p>'}
       ${(g.tests || []).length ? `<div class="small muted" style="margin-top:8px">미니 테스트: ${(g.tests || []).slice(-5).reverse().map(t => `${t.date} ${t.score}점`).join(' · ')}</div>` : ''}</div>
     <h2>영역별 정답률</h2>
-    <div class="card">${row('단어', 'vocab')}${row('LC 단어 듣기', 'lc:word')}${row('LC 받아쓰기', 'lc:dict')}${row('LC Part 2', 'lc:p2')}${row('LC Part 3·4', 'lc:p34')}${row('Part 5 어휘', 'p5:vocab')}${row('Part 6', 'p6')}</div>
+    <div class="card">${row('단어', 'vocab')}${row('LC 단어 듣기', 'lc:word')}${row('LC 받아쓰기', 'lc:dict')}${row('LC Part 1', 'lc:p1')}${row('LC Part 2', 'lc:p2')}${row('LC Part 3·4', 'lc:p34')}${row('Part 5 어휘', 'p5:vocab')}${row('Part 6', 'p6')}</div>
     <h2>Part 5 문법 유형별</h2><div class="card">${GRAMMAR.map(x => row(x.title.split(' (')[0], 'p5:' + x.id)).join('')}</div>
     <h2>Part 7 유형별</h2><div class="card">${Object.entries(P7_TYPES).map(([k, v]) => row(v.name, 'p7:' + k)).join('')}</div>
     <h2>Day별 점수</h2>

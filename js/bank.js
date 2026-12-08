@@ -18,7 +18,7 @@ const SPK = { M: 0, W: 1, M2: 2, W2: 3 };
 function lvBadge(lv) { return lv ? `<span class="lv lv${lv}">${LV_NAMES[lv]}</span>` : ''; }
 
 const Bank = {
-  p5: [], p6: [], p7: [], p2: [], p34: [], mocks: [],
+  p1: [], p5: [], p6: [], p7: [], p2: [], p34: [], mocks: [],
 
   init() {
     GRAMMAR.forEach(g => P5.byTopic[g.id].forEach((q, i) => { Object.assign(q, { lv: (LV_GRAMMAR[g.id] || [])[i] || 2, src: 'base', topic: g.id }); this.p5.push(q); }));
@@ -30,6 +30,7 @@ const Bank = {
       this.p5.push({ id, cat: 'p5:' + t, tag: P5_TOPIC_NAME(t), q: x[0].replace('-------', '<span class="gap">&nbsp;</span>'),
         choices: ch.map(U.esc), a, exp: x[3], lv: x[4] || 2, src: 'base', topic: t });
     }));
+    (window.PART1 || []).filter(x => !x.m).forEach(x => this.p1.push(this.p1Set(x, 'base')));
     PART2.forEach((x, i) => this.p2.push(Object.assign(this.tag(RC.p2Set(i), ['평서문', '부정·부가 의문문', '선택 의문문'].includes(x[4]) ? 2 : 1, 'base'), { part: 2, ptype: x[4], preview: x[0] })));
     PART34.forEach((x, i) => {
       const [p, t] = x.type.split(' · ');
@@ -41,6 +42,16 @@ const Bank = {
     st.lv = lv; st.src = src; if (title) st.title = title; if (type) st.ptype = type;
     st.questions.forEach(q => { q.lv = q.lv || lv; q.src = src; });
     return st;
+  },
+
+  /** Part 1 사진 묘사: {id, img, lv, t(유형), m(모의고사 id), s:[문장 4], a, exp, by(출처)} → 세트 */
+  p1Set(x, src) {
+    const id = 'p1-' + x.id, [ch, a] = this.mix(id, x.s, x.a);
+    return { id, label: 'PART 1 · 사진 묘사', lv: x.lv || 1, src, part: 1, ptype: x.t, preview: x.img,
+      passages: [{ type: '', title: '', html: `<figure class="p1-photo"><img src="${x.img}" alt="Part 1 사진" loading="lazy"><figcaption>Photo: Pixabay</figcaption></figure>` }],
+      audio: { label: 'Part 1 · 사진을 가장 잘 묘사한 문장을 고르세요', lines: ch.map((t, k) => ({ text: `${LBL[k]}. ${t}`, voice: x.v || 0, pause: 1100 })) },
+      questions: [{ id, cat: 'lc:p1', tag: 'Part 1 · ' + x.t, q: '', choices: ch.map(U.esc), a, exp: x.exp, lcHide: true, lv: x.lv || 1, src,
+        script: ch.map((t, k) => `(${LBL[k]}) ${U.esc(t)}`).join('<br>') }] };
   },
 
   /* ----- 모의고사 데이터 → 세트 ----- */
@@ -57,7 +68,8 @@ const Bank = {
     return [idx.map(i => choices[i]), idx.indexOf(a)];
   },
   addMock(m) {
-    const P = { p2: [], p3: [], p4: [], p5: [], p6: [], p7: [] };
+    const P = { p1: [], p2: [], p3: [], p4: [], p5: [], p6: [], p7: [] };
+    (window.PART1 || []).filter(x => x.m === m.id).forEach(x => P.p1.push(this.p1Set(x, m.id)));
     m = JSON.parse(JSON.stringify(m));
     const mixQ = (id, y, ci, ai) => { const [c, a] = this.mix(id, y[ci], y[ai]); y[ci] = c; y[ai] = a; };
     m.p2.forEach((x, i) => mixQ(`${m.id}-p2-${i}`, x, 1, 2));
@@ -101,7 +113,7 @@ const Bank = {
         questions: x.qs.map((y, k) => ({ id: `${id}-${k}`, cat: 'p7:' + y[4], tag: P7_TYPES[y[4]].name, q: y[0], choices: y[1].map(U.esc), a: y[2], exp: y[3], k: y[4], lv: x.lv || 2, src: m.id })) });
     });
     this.mocks.push({ id: m.id, title: m.title, desc: m.desc || '', lv: m.lv || 2, parts: P });
-    this.p2.push(...P.p2); this.p34.push(...P.p3, ...P.p4); this.p5.push(...P.p5); this.p6.push(...P.p6); this.p7.push(...P.p7);
+    this.p1.push(...P.p1); this.p2.push(...P.p2); this.p34.push(...P.p3, ...P.p4); this.p5.push(...P.p5); this.p6.push(...P.p6); this.p7.push(...P.p7);
   },
 
   /* ----- 연습용 풀 ----- */
@@ -120,19 +132,21 @@ const Bank = {
   },
   p5Sets(qs) { return qs.map(q => ({ questions: [{ ...q }] })); },
   count(part, opts) { return this.pool(part, opts).reduce((n, x) => n + (x.questions ? x.questions.length : 1), 0); },
-  findSet(id) { return [...this.p6, ...this.p7, ...this.p2, ...this.p34].find(s => s.id === id); },
+  findSet(id) { return [...this.p6, ...this.p7, ...this.p1, ...this.p2, ...this.p34].find(s => s.id === id); },
   /** LC 파트의 유형별 세트 수 [[유형, 개수], ...] (많은 순) */
   lcTypes(part, opts = {}) {
     const c = {};
-    this.pool(part === 2 ? 'p2' : 'p34', { ...opts, part }).forEach(st => { c[st.ptype] = (c[st.ptype] || 0) + 1; });
+    this.pool(Bank.lcKey(part), { ...opts, part }).forEach(st => { c[st.ptype] = (c[st.ptype] || 0) + 1; });
     return Object.entries(c).sort((a, b) => b[1] - a[1]);
   },
+
+  lcKey(part) { return part === 1 ? 'p1' : part === 2 ? 'p2' : 'p34'; },
 
   /* ----- 모의고사 구성 ----- */
   mockSets(mockId, section) {
     const m = this.mocks.find(x => x.id === mockId);
     const P = m.parts;
-    const lc = [...P.p2, ...P.p3, ...P.p4];
+    const lc = [...P.p1, ...P.p2, ...P.p3, ...P.p4];
     const rc = [...P.p5.map(q => ({ label: 'PART 5 · 단문 빈칸', questions: [{ ...q }] })), ...P.p6, ...P.p7];
     return section === 'lc' ? lc : section === 'rc' ? rc : [...lc, ...rc];
   },

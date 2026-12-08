@@ -160,12 +160,13 @@ const Plan = {
     }
     return sets;
   },
-  /** 듣기 훈련: Part 2 ×3, (짝수날) Part 3·4 1세트, 받아쓰기 ×2 */
+  /** 듣기 훈련: Part 1 ×1, Part 2 ×3, (짝수날) Part 3·4 1세트, 받아쓰기 ×2 */
   listenSets(n) {
     const rand = U.rng('ls' + n);
     const info = this.info(n);
     const sets = [];
-    const p2 = Bank.pool('p2', { lv: 0 }), p34 = Bank.pool('p34', { lv: 0 });
+    const p2 = Bank.pool('p2', { lv: 0 }), p34 = Bank.pool('p34', { lv: 0 }), p1 = Bank.pool('p1', { lv: 0 });
+    if (p1.length) sets.push(p1[(n - 1) % p1.length]);
     for (let k = 0; k < 3; k++) sets.push(p2[((n - 1) * 3 + k) % p2.length]);
     if (info.p34 >= 0) sets.push(p34[(n / 2 - 1) % p34.length]);
     U.sample(Vocab.byDay[n - 1].words.filter(w => w.pos !== 'ph' || w.exPlain.length < 70), 2, rand).forEach(w => sets.push(Gen.dictSet(w)));
