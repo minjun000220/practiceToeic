@@ -360,3 +360,18 @@ kbd { background: var(--surface-2); border: 1px solid var(--border); border-radi
 .p1-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .p1-thumb .badge, .p1-thumb .lv { position: absolute; bottom: 6px; }
 .p1-thumb .badge { left: 6px; } .p1-thumb .lv { right: 6px; }
+
+/* 파트별 유형 공략 */
+.st-type { margin-bottom: 12px; scroll-margin-top: 70px; }
+.st-num { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 800; font-size: .85rem; }
+.lv-btns { gap: 6px; flex-wrap: wrap; }
+.st-detail { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 8px; }
+.st-detail summary { cursor: pointer; font-weight: 700; color: var(--primary); font-size: .92rem; }
+.st-detail h4 { margin: 12px 0 4px; font-size: .95rem; }
+.st-detail ul, .st-detail ol { padding-left: 1.2em; margin: .2em 0; }
+.st-detail li { margin: .25em 0; font-size: .93rem; }
+.st-detail .ex-box { background: var(--surface-2); border-radius: 10px; padding: 10px 14px; font-size: .92rem; }
+.st-index { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.st-index a { font-size: .82rem; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
+.concept ol { padding-left: 1.3em; }
+.concept ol li { margin: .4em 0; }
