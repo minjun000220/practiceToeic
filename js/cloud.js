@@ -7,7 +7,7 @@
  * ========================================================= */
 (function () {
   const SESSION_KEY = 'toeic-session-v2';               // 오프라인 실행용 마지막 로그인 정보
-  const CONTENT = ['grammar', 'vocab1', 'vocab2', 'vocab3', 'vocab4', 'vocab5', 'part5a', 'part5b', 'part5c', 'part5d', 'part6', 'part7', 'listening', 'part1', 'strategy1', 'strategy2',
+  const CONTENT = ['grammar', 'vocab1', 'vocab2', 'vocab3', 'vocab4', 'vocab5', 'part5a', 'part5b', 'part5c', 'part5d', 'typeq5a', 'typeq5b', 'typeq5c', 'part6', 'part7', 'listening', 'part1', 'strategy1', 'strategy2',
     'mock1', 'mock2', 'mock3', 'mock4', 'mock5', 'hard1', 'hard2', 'hard3'];
   const APP_JS = ['js/quiz.js', 'js/plan.js', 'js/bank.js', 'js/app.js', 'js/practice.js', 'js/strategy.js', 'js/accounts.js'];
 
@@ -153,7 +153,7 @@
       // 콘텐츠는 병렬로 받고(캐시), 실행은 순서대로
       await Promise.all(CONTENT.map(n => fetch(`/api/content/${n}.js`, { credentials: 'same-origin' }).catch(() => null)));
       // 추가 문제 파일(part5a~d, part1)은 없어도 앱이 동작하므로 실패해도 건너뜀
-      const OPTIONAL = /^(part5[a-d]|part1)$/;
+      const OPTIONAL = /^(part5[a-d]|part1|typeq\w+)$/;
       for (const n of CONTENT) {
         try { await loadScript(`/api/content/${n}.js`); }
         catch (e) { if (OPTIONAL.test(n)) console.warn('건너뜀:', n); else throw e; }
