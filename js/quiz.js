@@ -158,6 +158,7 @@ const Quiz = {
       ${body}
       ${q.exp ? `<div>${q.exp}</div>` : ''}
       ${q.script ? `<div class="script">📝 스크립트: ${q.script}</div>` : ''}
+      ${q.ko ? `<details class="ko-trans"><summary>🇰🇷 지문·스크립트 해석 보기</summary>${q.ko}</details>` : ''}
     </div>`;
   },
 
@@ -275,7 +276,7 @@ const Quiz = {
           ${q.q ? `<div style="font-weight:600">${q.q}</div>` : ''}
           <div class="small">내 답: ${yours} ${a.correct ? '⭕' : '❌'}</div>
           ${a.correct ? '' : `<div class="small">정답: <b>${right}</b></div>`}
-          ${q.exp ? `<details class="small"><summary>해설 보기</summary>${q.exp}${q.script ? `<div class="muted">📝 ${q.script}</div>` : ''}</details>` : ''}
+          ${q.exp ? `<details class="small"><summary>해설 보기</summary>${q.exp}${q.script ? `<div class="muted">📝 ${q.script}</div>` : ''}${q.ko ? `<div class="ko-trans">🇰🇷 ${q.ko}</div>` : ''}</details>` : ''}
         </div>`;
       }).join('')}`;
     document.getElementById('rRetry')?.addEventListener('click', () => {

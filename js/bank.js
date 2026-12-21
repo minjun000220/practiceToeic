@@ -114,6 +114,9 @@ const Bank = {
     m = JSON.parse(JSON.stringify(m));
     ['p2', 'p3', 'p4', 'p5', 'p6', 'p7'].forEach(k => { m[k] = m[k] || []; });
     const SRC = extra ? 'base' : m.id;
+    // 상세 한국어 해설 덮어쓰기 (js/data/x*.js → window.EXPL[모의고사/세트 id] = {p2:[..], p3:[{ko, q:[..]}], p5:[..], p6/p7:[{ko, q:[..]}]})
+    const XP = (window.EXPL || {})[m.id] || {};
+    const xs = (part, i) => (XP[part] || [])[i] || {};
     const mixQ = (id, y, ci, ai) => { const [c, a] = this.mix(id, y[ci], y[ai]); y[ci] = c; y[ai] = a; };
     m.p2.forEach((x, i) => mixQ(`${m.id}-p2-${i}`, x, 1, 2));
     [...m.p3, ...m.p4].forEach((x, i) => x.q.forEach((y, k) => mixQ(`${m.id}-t${i}-${k}`, y, 1, 2)));
@@ -121,7 +124,7 @@ const Bank = {
     m.p6.forEach((x, i) => x.qs.forEach((y, k) => mixQ(`${m.id}-p6-${i}-${k}`, y, 0, 1)));
     m.p7.forEach((x, i) => x.qs.forEach((y, k) => mixQ(`${m.id}-p7-${i}-${k}`, y, 1, 2)));
     m.p2.forEach((x, i) => {
-      const [q, rs, a, exp, type, lv] = x, id = `${m.id}-p2-${i}`;
+      const [q, rs, a, exp0, type, lv] = x, id = `${m.id}-p2-${i}`, exp = (XP.p2 || [])[i] || exp0;
       P.p2.push({ id, label: 'PART 2 · 질의응답', lv: lv || 1, src: SRC, part: 2, ptype: type || '기타', preview: q,
         audio: { label: 'Part 2 · 질문을 듣고 가장 알맞은 응답을 고르세요', lines: [{ text: q, voice: 0, pause: 900 }, ...rs.map((r, k) => ({ text: `${LBL[k]}. ${r}`, voice: 1, pause: 700 }))] },
         questions: [{ id, cat: 'lc:p2', tag: 'Part 2 · ' + (type || '응답'), q: '', choices: rs.map(U.esc), a, exp, lcHide: true, lv: lv || 1, src: SRC,
@@ -135,11 +138,11 @@ const Bank = {
       P[part].push({ id, label, lv: x.lv || 2, src: SRC, part: part === 'p3' ? 3 : 4, ptype, preview: x.q[0][0],
         passages: x.g ? [{ type: '시각 자료', title: '', html: x.g }] : undefined,
         audio: { label: (part === 'p3' ? 'Part 3 · 대화' : 'Part 4 · ' + (x.t || '담화')) + '를 듣고 문제에 답하세요', lines: lines.map(l => ({ text: l.text, voice: SPK[l.who] ?? 0, pause: 450 })) },
-        questions: x.q.map((y, k) => ({ id: `${id}-${k}`, cat: 'lc:p34', tag: part === 'p3' ? 'Part 3' : 'Part 4', q: y[0], choices: y[1].map(U.esc), a: y[2], exp: y[3], lv: x.lv || 2, src: SRC, qt: y[4], script: k === 0 ? script : '' })) });
+        questions: x.q.map((y, k) => ({ id: `${id}-${k}`, cat: 'lc:p34', tag: part === 'p3' ? 'Part 3' : 'Part 4', q: y[0], choices: y[1].map(U.esc), a: y[2], exp: (xs(part, i).q || [])[k] || y[3], ko: xs(part, i).ko, lv: x.lv || 2, src: SRC, qt: y[4], script: k === 0 ? script : '' })) });
     });
     talk(m.p3, 'p3'); talk(m.p4, 'p4');
     m.p5.forEach((x, i) => {
-      const [q, ch, a, exp, topic, lv] = x;
+      const [q, ch, a, exp0, topic, lv] = x, exp = (XP.p5 || [])[i] || exp0;
       P.p5.push({ id: `${m.id}-p5-${i}`, cat: 'p5:' + (topic || 'vocab'), tag: topic === 'vocab' || !topic ? 'Part 5 · 어휘' : P5_TOPIC_NAME(topic),
         q: q.replace('-------', '<span class="gap">&nbsp;</span>'), choices: ch.map(U.esc), a, exp, lv: lv || 2, src: SRC, topic: topic || 'vocab' });
     });
@@ -147,13 +150,13 @@ const Bank = {
       const id = `${m.id}-p6-${i}`;
       P.p6.push({ id, label: 'PART 6 · 장문 빈칸', lv: x.lv || 2, src: SRC, title: x.title, ptype: x.type,
         passages: [{ type: 'Part 6 · ' + x.type, title: U.esc(x.title), html: x.text.replace(/\{(\d)\}/g, '<span class="blank">($1)</span>') }],
-        questions: x.qs.map((y, k) => ({ id: `${id}-${k}`, cat: 'p6', tag: 'Part 6 · ' + y[3], q: `빈칸 (${k + 1})에 들어갈 가장 알맞은 것은?`, choices: y[0].map(U.esc), a: y[1], exp: y[2], lv: x.lv || 2, src: SRC })) });
+        questions: x.qs.map((y, k) => ({ id: `${id}-${k}`, cat: 'p6', tag: 'Part 6 · ' + y[3], q: `빈칸 (${k + 1})에 들어갈 가장 알맞은 것은?`, choices: y[0].map(U.esc), a: y[1], exp: (xs('p6', i).q || [])[k] || y[2], ko: xs('p6', i).ko, lv: x.lv || 2, src: SRC })) });
     });
     m.p7.forEach((x, i) => {
       const id = `${m.id}-p7-${i}`;
       P.p7.push({ id, label: `PART 7 · ${x.ps.length === 1 ? '단일' : x.ps.length === 2 ? '이중' : '삼중'} 지문`, lv: x.lv || 2, src: SRC,
         passages: x.ps.map(p => ({ type: 'Part 7 · ' + p.type, title: U.esc(p.title || ''), html: p.html })),
-        questions: x.qs.map((y, k) => ({ id: `${id}-${k}`, cat: 'p7:' + y[4], tag: P7_TYPES[y[4]].name, q: y[0], choices: y[1].map(U.esc), a: y[2], exp: y[3], k: y[4], lv: x.lv || 2, src: SRC })) });
+        questions: x.qs.map((y, k) => ({ id: `${id}-${k}`, cat: 'p7:' + y[4], tag: P7_TYPES[y[4]].name, q: y[0], choices: y[1].map(U.esc), a: y[2], exp: (xs('p7', i).q || [])[k] || y[3], ko: xs('p7', i).ko, k: y[4], lv: x.lv || 2, src: SRC })) });
     });
     if (!extra) this.mocks.push({ id: m.id, title: m.title, desc: m.desc || '', lv: m.lv || 2, parts: P });
     this.p1.push(...P.p1); this.p2.push(...P.p2); this.p34.push(...P.p3, ...P.p4); this.p5.push(...P.p5); this.p6.push(...P.p6); this.p7.push(...P.p7);

@@ -383,3 +383,10 @@ kbd { background: var(--surface-2); border: 1px solid var(--border); border-radi
 .concept.more details > :not(summary) { margin-left: 14px; margin-right: 14px; }
 .concept.more table { width: calc(100% - 28px); }
 .concept.more details > :last-child { margin-bottom: 12px; }
+
+/* 상세 해설 */
+.xp p { margin: 4px 0; line-height: 1.6; }
+.xp .xl { display: inline-block; min-width: 4.5em; font-weight: 700; color: var(--primary); }
+.xp ul { margin: 2px 0 4px; padding-left: 1.2em; }
+.ko-trans { margin-top: 8px; font-size: .92rem; background: var(--surface-2); border-radius: 8px; padding: 6px 10px; line-height: 1.6; }
+.ko-trans summary { cursor: pointer; font-weight: 700; color: var(--primary); }
