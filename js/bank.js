@@ -115,7 +115,12 @@ const Bank = {
     ['p2', 'p3', 'p4', 'p5', 'p6', 'p7'].forEach(k => { m[k] = m[k] || []; });
     const SRC = extra ? 'base' : m.id;
     // 상세 한국어 해설 덮어쓰기 (js/data/x*.js → window.EXPL[모의고사/세트 id] = {p2:[..], p3:[{ko, q:[..]}], p5:[..], p6/p7:[{ko, q:[..]}]})
-    const XP = (window.EXPL || {})[m.id] || {};
+    // 항목이 함수면 (문제, 원래 순서 보기, 정답 index)로 섞기 전에 HTML을 만든다
+    const X0 = (window.EXPL || {})[m.id] || {}, XP = {};
+    const fx = (f, q, ch, a) => typeof f === 'function' ? f(q, ch, a) : f;
+    ['p2', 'p5'].forEach(p => { XP[p] = (X0[p] || []).map((f, i) => m[p][i] && fx(f, m[p][i][0], m[p][i][1], m[p][i][2])); });
+    ['p3', 'p4', 'p6', 'p7'].forEach(p => { XP[p] = (X0[p] || []).map((e, i) => { const s = m[p][i]; if (!e || !s) return e;
+      return { ko: e.ko, q: (e.q || []).map((f, k) => { const y = (s.q || s.qs)[k]; return y && (p === 'p6' ? fx(f, '', y[0], y[1]) : fx(f, y[0], y[1], y[2])); }) }; }); });
     const xs = (part, i) => (XP[part] || [])[i] || {};
     const mixQ = (id, y, ci, ai) => { const [c, a] = this.mix(id, y[ci], y[ai]); y[ci] = c; y[ai] = a; };
     m.p2.forEach((x, i) => mixQ(`${m.id}-p2-${i}`, x, 1, 2));

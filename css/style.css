@@ -388,5 +388,9 @@ kbd { background: var(--surface-2); border: 1px solid var(--border); border-radi
 .xp p { margin: 4px 0; line-height: 1.6; }
 .xp .xl { display: inline-block; min-width: 4.5em; font-weight: 700; color: var(--primary); }
 .xp ul { margin: 2px 0 4px; padding-left: 1.2em; }
+.xp ul.xc { list-style: none; padding-left: 0; margin: 6px 0; }
+.xp ul.xc li { margin: 3px 0; padding: 4px 8px; border-radius: 6px; line-height: 1.55; }
+.xp ul.xc li.ok { background: color-mix(in srgb, #16a34a 12%, transparent); }
+.xp ul.xc .why { font-size: .9em; opacity: .85; }
 .ko-trans { margin-top: 8px; font-size: .92rem; background: var(--surface-2); border-radius: 8px; padding: 6px 10px; line-height: 1.6; }
 .ko-trans summary { cursor: pointer; font-weight: 700; color: var(--primary); }
