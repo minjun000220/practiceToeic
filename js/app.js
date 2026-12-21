@@ -431,6 +431,12 @@ on('/flash/:src/:arg', (src, arg) => flashView(src, arg));
 /* =========================================================
  * 문법
  * ========================================================= */
+/* 문법 심화 정리(GRAMMAR_MORE) 합치기: 심화 HTML + 추가 암기카드 */
+(window.GRAMMAR_MORE ? GRAMMAR : []).forEach(g => {
+  const m = GRAMMAR_MORE[g.id];
+  if (m && !g.more) { g.more = m.html; g.cards.push(...(m.cards || [])); }
+});
+
 on('/grammar', () => {
   $app().innerHTML = `
     ${header('📖 문법 개념 학습', 'Part 5·6에 나오는 핵심 문법 16개. <b>개념 읽기 → 암기카드 → 유형 문제</b> 순서로 공부하세요.')}
@@ -452,6 +458,7 @@ on('/grammar/:id', (idq) => {
   $app().innerHTML = `
     ${header(`${g.icon} ${U.esc(g.title)}`, U.esc(g.summary), day ? `<a href="#/day/${day}">← Day ${day} 학습으로</a>` : `<a href="#/grammar">📖 문법 개념</a> › ${U.esc(g.title)}`)}
     <div class="concept">${g.html}</div>
+    ${g.more ? `<h2>📚 심화 정리 <span class="small muted">(세부 규칙 · 예외 · 토익 함정 · 풀이 순서 — 눌러서 펼치기)</span></h2><div class="concept more">${g.more}</div>` : ''}
     <h2>🧠 암기 카드 <span class="small muted">(뒷면을 가리고 말해보세요)</span></h2>
     <div class="card" id="memo">
       <label class="row small" style="margin-bottom:8px;gap:4px"><input type="checkbox" id="hideBack" checked> 답 가리기 (눌러서 확인)</label>

@@ -375,3 +375,11 @@ kbd { background: var(--surface-2); border: 1px solid var(--border); border-radi
 .st-index a { font-size: .82rem; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
 .concept ol { padding-left: 1.3em; }
 .concept ol li { margin: .4em 0; }
+
+/* 문법 심화 정리 */
+.concept.more details { border: 1px solid var(--border); border-radius: 10px; margin: 8px 0; background: var(--surface); }
+.concept.more summary { cursor: pointer; padding: 10px 14px; font-weight: 700; color: var(--primary); list-style-position: inside; }
+.concept.more details[open] summary { border-bottom: 1px solid var(--border); }
+.concept.more details > :not(summary) { margin-left: 14px; margin-right: 14px; }
+.concept.more table { width: calc(100% - 28px); }
+.concept.more details > :last-child { margin-bottom: 12px; }
