@@ -227,6 +227,7 @@ on('/vocab', () => {
       <div class="card"><div class="muted small">완전히 외운 단어</div><div class="stat-num">${mastered}</div><div class="small muted">상자 5단계 이상</div></div>
       <a class="card tile" href="#/vocab/star"><div class="muted small">⭐ 내 단어장</div><div class="stat-num">${starN}</div><div class="small" style="color:var(--primary)">보기 →</div></a>
     </div>
+    <a class="card tile" href="#/vtest" style="margin-top:12px;display:block"><div class="row"><b>📝 Day별 단어 시험</b><span class="spacer"></span><span class="small" style="color:var(--primary)">시험 보러 가기 →</span></div><div class="t-desc">원하는 Day(또는 여러 Day)를 골라 뜻·철자·듣기 시험 — 오늘의 학습과 별개로 기록돼요</div></a>
     <h2>단어 검색</h2>
     <input type="search" id="vSearch" placeholder="영어 단어 또는 한글 뜻으로 검색 (예: deadline, 연기하다)">
     <div id="vResult"></div>
@@ -308,7 +309,7 @@ on('/vocab/day/:n', (nStr) => {
     <div class="card" id="wt">${wordTable(d.words)}</div>
     <div class="row" style="margin-top:16px">
       <a class="btn primary" href="#/flash/day/${n}">🃏 플래시카드로 외우기</a>
-      <a class="btn" href="#/do/vday/${n}">🔤 단어 테스트</a>
+      <a class="btn" href="#/vtest/${n}">📝 단어 시험 (기록 저장)</a>
       <a class="btn" href="#/do/vdict/${n}">✍️ 예문 받아쓰기</a>
       <span class="spacer"></span>
       <button class="btn ${s.words ? 'ok' : ''}" id="markWords">${s.words ? '✓ 외우기 완료' : '다 외웠어요 ✓ (복습 목록에 추가)'}</button>
@@ -606,6 +607,8 @@ document.addEventListener('click', e => { // 같은 주소 링크 클릭 시에�
   if (a && a.getAttribute('href') === location.hash) { e.preventDefault(); route(); }
 });
 window.addEventListener('hashchange', route);
+// 현재 주소와 같은 링크(예: 시험 결과 → 같은 Day 시험 기록)도 다시 그리기
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href^="#/"]'); if (a && a.getAttribute('href') === location.hash && !e.defaultPrevented) { e.preventDefault(); route(); } });
 if (TTS.supported) speechSynthesis.addEventListener?.('voiceschanged', () => { if (location.hash === '#/settings') route(); });
 applyTheme();
 // 시작(boot)은 accounts.js 에서

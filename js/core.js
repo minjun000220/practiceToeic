@@ -66,6 +66,7 @@ const Store = {
       grammarKnown: {}, // 'topic:i' -> true
       settings: { theme: '', rate: 0.9, voice: '', accent: 'en-US', level: 0, mockInPractice: true },
       mocks: {},        // 모의고사 회차별 기록
+      vtest: {},        // Day별 단어 시험 기록 (100일 플랜과 별개)
       startDate: null,
     };
   },

@@ -125,7 +125,7 @@ const Quiz = {
       return `<div class="question" data-q="${num}">
         <div class="q-meta"><span class="badge">${num}번</span>${tag}${q.lv ? `<span class="lv lv${q.lv}">${LV_NAMES[q.lv]}</span>` : ''}</div>
         <div class="q-text">${q.q || '들리는 문장을 그대로 받아 적으세요.'} ${q.say ? `<button class="speak" data-say="${U.esc(q.say)}" title="다시 듣기">🔊</button>` : ''}</div>
-        <input type="text" class="dict-input" placeholder="여기에 영어로 입력 후 Enter" value="${ans ? U.esc(ans.text) : ''}" ${instantShown ? 'disabled' : ''} autocomplete="off" autocapitalize="off" spellcheck="false">
+        <input type="text" class="dict-input" placeholder="${q.answer ? '영어 단어를 입력 후 Enter' : '여기에 영어로 입력 후 Enter'}" value="${ans ? U.esc(ans.text) : ''}" ${instantShown ? 'disabled' : ''} autocomplete="off" autocapitalize="off" spellcheck="false">
         ${instantShown ? '' : `<div class="row" style="margin-top:8px"><button class="btn sm primary dict-check">확인</button><button class="btn sm ghost dict-skip">모르겠어요 (정답 보기)</button></div>`}
         ${instantShown ? this.explainHTML(q, ans) : ''}
       </div>`;
@@ -149,10 +149,12 @@ const Quiz = {
   explainHTML(q, ans) {
     let body = '';
     if (q.type === 'dict') {
-      body = `<div class="diff" style="margin:6px 0">${Dict.diffHTML(ans.text, q.say)}</div><div class="small muted">정답: ${U.esc(q.say)}</div>`;
+      body = q.answer
+        ? `<div style="margin:6px 0">내 답: <b>${U.esc(ans.text || '(입력 없음)')}</b> → 정답: <b>${U.esc(q.answer)}</b></div>`
+        : `<div class="diff" style="margin:6px 0">${Dict.diffHTML(ans.text, q.say)}</div><div class="small muted">정답: ${U.esc(q.say)}</div>`;
     }
     return `<div class="explain">
-      <div class="verdict ${ans.correct ? 'ok' : 'bad'}">${ans.correct ? '⭕ 정답!' : `❌ 오답 — 정답은 ${q.type === 'dict' ? '아래 문장' : '(' + LBL[q.a] + ')'}`}</div>
+      <div class="verdict ${ans.correct ? 'ok' : 'bad'}">${ans.correct ? '⭕ 정답!' : `❌ 오답 — 정답은 ${q.type === 'dict' ? (q.answer ? '아래 단어' : '아래 문장') : '(' + LBL[q.a] + ')'}`}</div>
       ${body}
       ${q.exp ? `<div>${q.exp}</div>` : ''}
       ${q.script ? `<div class="script">📝 스크립트: ${q.script}</div>` : ''}
@@ -171,7 +173,7 @@ const Quiz = {
         const check = (skip) => {
           if (s.mode === 'instant' && s.answers.has(q)) return;
           const text = skip ? '' : input.value;
-          const correct = !skip && Dict.score(text, q.say) >= 0.999;
+          const correct = !skip && Dict.score(text, q.answer || q.say) >= 0.999;
           s.answers.set(q, { text, correct });
           if (s.mode === 'instant') { Store.record(q, correct); this.render(); }
           else U.toast('답을 저장했어요');
@@ -267,7 +269,7 @@ const Quiz = {
       ${r.all.map((q, i) => {
         const a = r.answers.get(q);
         const yours = q.type === 'dict' ? U.esc(a.text || '(미입력)') : (a.pick >= 0 ? `(${LBL[a.pick]}) ${q.choices[a.pick]}` : '(미응답)');
-        const right = q.type === 'dict' ? U.esc(q.say) : `(${LBL[q.a]}) ${q.choices[q.a]}`;
+        const right = q.type === 'dict' ? U.esc(q.answer || q.say) : `(${LBL[q.a]}) ${q.choices[q.a]}`;
         return `<div class="review-item ${a.correct ? 'ok' : 'bad'}">
           <div class="small muted">${i + 1}번 ${q.tag ? '· ' + U.esc(q.tag) : ''}</div>
           ${q.q ? `<div style="font-weight:600">${q.q}</div>` : ''}
