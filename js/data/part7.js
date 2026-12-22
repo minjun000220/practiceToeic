@@ -257,7 +257,7 @@ const PART7 = [
 <p>Payment due within 30 days.</p>` },
     { type: 'E-mail', title: 'To: billing@brightline.com / From: Sophie Laurent', html: `
 <p>Hello,</p>
-<p>We received our furniture order today, and everything looks great. However, I noticed that we were charged for delivery and assembly. When I placed the order, your sales representative told me that this service would be free for orders over $4,000. Could you please send a corrected invoice?</p>
+<p>We received our furniture order today, and everything looks great. However, I noticed that we were charged for delivery and assembly. When I placed the order, your sales representative told me that this service would be free for orders over $3,500. Could you please send a corrected invoice?</p>
 <p>Also, only three filing cabinets were delivered. Please let me know when the remaining one will arrive.</p>
 <p>Best regards,<br>Sophie Laurent</p>` },
   ],

@@ -92,14 +92,14 @@ const RC = {
     return PART6.map(p => ({
       id: p.id,
       passages: [{ type: 'Part 6 · ' + p.type, title: U.esc(p.title), html: p.text.replace(/\{(\d)\}/g, '<span class="blank">($1)</span>') }],
-      questions: p.qs.map((x, i) => ({ id: `${p.id}-${i}`, cat: 'p6', tag: 'Part 6 · ' + x[3], q: `빈칸 (${i + 1})에 들어갈 가장 알맞은 것은?`, choices: x[0].map(U.esc), a: x[1], exp: x[2] })),
+      questions: p.qs.map((x, i) => ({ id: `${p.id}-${i}`, cat: 'p6', tag: 'Part 6 · ' + x[3], q: `빈칸 (${i + 1})에 들어갈 가장 알맞은 것은?`, choices: x[0].map(U.esc), a: x[1], exp: x[2], ko: p.ko })),
     }));
   },
   p7Sets(type) {
     return PART7.map(p => ({
       id: p.id,
       passages: p.passages.map(ps => ({ type: 'Part 7 · ' + ps.type, title: U.esc(ps.title), html: ps.html })),
-      questions: p.qs.map((x, i) => ({ id: `${p.id}-${i}`, cat: `p7:${x.k}`, tag: P7_TYPES[x.k].name, q: x.q, choices: x.c.map(U.esc), a: x.a, exp: x.exp, k: x.k }))
+      questions: p.qs.map((x, i) => ({ id: `${p.id}-${i}`, cat: `p7:${x.k}`, tag: P7_TYPES[x.k].name, q: x.q, choices: x.c.map(U.esc), a: x.a, exp: x.exp, ko: p.ko, k: x.k }))
         .filter(q => !type || q.k === type),
     })).filter(s => s.questions.length);
   },
@@ -117,7 +117,7 @@ const RC = {
     return {
       id: s.id,
       audio: { label: s.type + ' · 듣고 문제에 답하세요', lines: s.lines.map(l => ({ text: l[1], voice: l[0], pause: 500 })) },
-      questions: s.qs.map((x, k) => ({ id: `${s.id}-${k}`, cat: 'lc:p34', tag: s.type.split(' · ')[0], q: x.q, choices: x.c.map(U.esc), a: x.a, exp: x.exp, script: k === 0 ? script : '' })),
+      questions: s.qs.map((x, k) => ({ id: `${s.id}-${k}`, cat: 'lc:p34', tag: s.type.split(' · ')[0], q: x.q, choices: x.c.map(U.esc), a: x.a, exp: x.exp, ko: s.ko, script: k === 0 ? script : '' })),
     };
   },
 };

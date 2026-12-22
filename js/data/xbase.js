@@ -13,3 +13,7 @@ var XH = window.XH || {
 };
 /* 원본 데이터 배열에 직접 덮어쓰기: arr[i][ei] ← list[i] (함수면 (문제, 원래 보기, 정답)으로 호출). 기본 풀(GRAMMAR·P5_EXTRA·PART2 등)용 */
 XH.ov = XH.ov || ((arr, list, ci, ai, ei) => (list || []).forEach((f, i) => { const x = arr && arr[i]; if (x && f) x[ei] = typeof f === 'function' ? f(x[0], x[ci], x[ai]) : f; }));
+/* 세트형 원본(PART34·PART6·PART7)에 덮어쓰기: list[i] = {ko, q:[...]} → 세트.ko, 문항 해설. 문항이 배열([보기, 정답, 해설])이면 Part 6 형식 */
+XH.ovs = XH.ovs || ((arr, list) => (list || []).forEach((e, i) => { const s = arr && arr[i]; if (!s || !e) return; if (e.ko) s.ko = e.ko;
+  (e.q || []).forEach((f, k) => { const y = (s.qs || [])[k]; if (!y || !f) return;
+    if (Array.isArray(y)) y[2] = typeof f === 'function' ? f('', y[0], y[1]) : f; else y.exp = typeof f === 'function' ? f(y.q, y.c, y.a) : f; }); }));
