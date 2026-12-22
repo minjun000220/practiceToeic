@@ -215,7 +215,7 @@ p6: [
 <p>We recognize that this change may require adjustments to your inventory planning, and we are grateful for your {4} support.</p>`, qs: [
   [['effective', 'effectively', 'effect', 'effectiveness'], 0, 'effective + 날짜: ~부로.', '어휘'],
   [['Technical support will also remain available during this period', 'The K-200 was released in 2015', 'Our headquarters is in Seoul', 'Wireless printers are more expensive'], 0, '부품 공급 지속 + 기술 지원도 지속.', '문장 삽입'],
-  [['until', 'by', 'within', 'since'], 0, '~까지 계속 반품 가능 → until.', '문법'],
+  [['until', 'among', 'within', 'since'], 0, '~까지 계속 반품 가능 → until.', '문법'],
   [['continued', 'continuous', 'continuing', 'continuation'], 0, 'continued support: 지속적인 지원(관용).', '어휘'] ] },
 { lv: 3, type: 'Memo', title: 'To: All Department Heads / Re: Revised Procurement Policy', text: `<p>Effective immediately, all purchases exceeding $5,000 must be approved by the finance director {1} a purchase order is issued. This measure is being introduced to strengthen budgetary control.</p>
 <p>{2}. Department heads who anticipate large expenditures in the coming quarter are encouraged to submit requests early, as reviews may take up to ten business days.</p>
@@ -287,7 +287,7 @@ p7: [
 { lv: 3, ps: [{ type: 'Form', title: 'Equipment Rental Agreement — Summit Tools', html: `<p><b>Customer:</b> Bayview Renovations · <b>Item:</b> Industrial floor sander (Model FS-9)</p><p><b>Rental period:</b> Oct 3, 8 A.M. – Oct 6, 8 A.M. · <b>Rate:</b> $65/day · <b>Deposit:</b> $200 (refundable)</p><p><b>Terms:</b> Equipment returned after 8 A.M. on the due date will be charged an additional full day. Sanding pads are not included and must be purchased separately ($6 each). The deposit will be refunded within 5 business days if the equipment is returned clean and undamaged.</p>` }], qs: [
   ['What is the base rental charge for the period shown?', ['$65', '$130', '$195', '$260'], 2, '3일 × $65.', 'detail'],
   ['What would happen if the sander were returned at 10 A.M. on October 6?', ['An extra day would be charged.', 'The deposit would be kept.', 'Nothing; there is a grace period.', 'The rental would be canceled.'], 0, '8시 이후 반납 → 하루 추가.', 'infer'],
-  ['What is NOT included in the rental fee?', ['Sanding pads', 'The sander', 'The deposit refund', 'Delivery'], 0, 'pads purchased separately.', 'notTrue'],
+  ['What is NOT included in the rental fee?', ['Sanding pads', 'The floor sander', 'Three days of use', 'Access starting at 8 A.M.'], 0, 'pads purchased separately.', 'notTrue'],
   ['What condition must be met for the deposit to be refunded?', ['The equipment must be clean and undamaged.', 'Payment must be made in cash.', 'The renter must buy pads.', 'The equipment must be returned early.'], 0, 'clean and undamaged.', 'detail'] ] },
 { lv: 3, ps: [
   { type: 'Advertisement', title: 'Kestrel Analytics — Data Science Bootcamp', html: `<p>Intensive 12-week program covering Python, statistics, and machine learning.</p><table><tr><th>Format</th><th>Schedule</th><th>Tuition</th></tr><tr><td>Full-time (in person)</td><td>Mon–Fri, 9–5</td><td>$9,800</td></tr><tr><td>Part-time (online)</td><td>Tue/Thu evenings + Sat</td><td>$7,200</td></tr></table><p>Employer-sponsored students receive a 15% discount. Graduates gain access to our hiring network of 300+ partner companies.</p>` },
