@@ -103,12 +103,12 @@ M: Thanks! Running with a group would keep me motivated.`, q: [
   ['What is the man preparing for?', ['A marathon', 'A job interview', 'A cooking contest', 'A trip'], 0, 'city marathon.'],
   ['When does the running club meet?', ['Every morning', 'Every Saturday', 'Every Sunday', 'Twice a month'], 1, 'every Saturday.'],
   ['Why is the man interested in joining the club?', ['To stay motivated', 'To meet clients', 'To lose weight', 'To learn new routes'], 0, 'keep me motivated.'] ] },
-{ lv: 3, g: `<table><tr><th>Package</th><th>Price</th><th>Delivery</th></tr><tr><td>Economy</td><td>$8</td><td>7 days</td></tr><tr><td>Standard</td><td>$15</td><td>4 days</td></tr><tr><td>Express</td><td>$25</td><td>2 days</td></tr><tr><td>Overnight</td><td>$40</td><td>Next day</td></tr></table>`, s: `M: Hi, I need to send these documents to our office in Atlanta.
+{ lv: 3, g: `<table><tr><th>Package</th><th>Price</th><th>Delivery</th></tr><tr><td>Economy</td><td>$8</td><td>7 days</td></tr><tr><td>Standard</td><td>$15</td><td>3 days</td></tr><tr><td>Express</td><td>$25</td><td>2 days</td></tr><tr><td>Overnight</td><td>$40</td><td>Next day</td></tr></table>`, s: `M: Hi, I need to send these documents to our office in Atlanta.
 W: When do they need to arrive?
 M: The meeting is on Friday, and today's Monday. So anything that gets there before then is fine, but I'd like to keep the cost down.
 W: Then I'd suggest this option. It'll arrive on Thursday.`, q: [
   ['What is the man sending?', ['Documents', 'Samples', 'A gift', 'Equipment'], 0, 'documents.'],
-  ['Look at the graphic. Which option will the man most likely choose?', ['Economy', 'Standard', 'Express', 'Overnight'], 1, '월요일 + 4일 = 금요일 전(목) 도착 + 저렴 → Standard.'],
+  ['Look at the graphic. Which option will the man most likely choose?', ['Economy', 'Standard', 'Express', 'Overnight'], 1, '월요일 + 3일 = 목요일 도착(금요일 전) + 가장 저렴 → Standard.'],
   ['What does the man say is important?', ['Keeping costs low', 'Getting a receipt', 'Tracking the package', 'Insurance'], 0, 'keep the cost down.'] ] },
 { lv: 2, s: `W: Hello, Brookside Dental Clinic. How can I help you?
 M: Hi, I have a toothache, and I was wondering if I could see a dentist today.
@@ -215,7 +215,7 @@ p6: [
 <p>The drill should last no {3} than 20 minutes. Thank you for your {4}.</p>`, qs: [
   [['through', 'among', 'over', 'beside'], 0, '출구를 통해 → through.', '문법'],
   [['Staff with mobility issues should inform their manager in advance', 'The cafeteria will serve lunch at noon', 'New fire extinguishers were purchased last year', 'Visitors must sign in'], 0, '엘리베이터 불가 → 거동 불편자 사전 알림.', '문장 삽입'],
-  [['more', 'longer', 'less', 'fewer'], 0, 'no more than: 많아야.', '문법'],
+  [['more', 'later', 'less', 'fewer'], 0, 'no more than: 많아야.', '문법'],
   [['cooperation', 'cooperate', 'cooperative', 'cooperatively'], 0, 'your + 명사.', '문법'] ] },
 { lv: 2, type: 'Letter', title: 'Dear Mr. Novak,', text: `<p>Thank you for your interest in the Senior Accountant position at Fairfield Financial. We were very impressed by your {1} and experience.</p>
 <p>We would like to invite you to a second interview with our finance director, Ms. Laura Chen. {2}. The interview will take place on May 14 at 10 A.M. and will last {3} two hours.</p>
