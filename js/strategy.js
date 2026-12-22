@@ -50,17 +50,20 @@ on('/strategy/:part', partArg => {
   const typeCard = (t, i) => {
     const cnt = [1, 2, 3].map(lv => Bank.typeCount(P.part, t.k, lv));
     const sk = statKey(P.part, t.k);
+    const x = ((window.STRAT_X || {})[P.part] || {})[t.k] || {};
     return `<div class="card st-type" id="t-${i}">
       <div class="row"><span class="st-num">${i + 1}</span><b style="font-size:1.05rem">${U.esc(t.name)}</b><span class="badge">${t.freq}</span><span class="spacer"></span>${sk ? accBadge(statOf(sk)) : ''}</div>
       <p class="small" style="margin:8px 0">${t.what}</p>
       <div class="row lv-btns">${[1, 2, 3].map((lv, j) => cnt[j]
         ? `<a class="btn sm ${j === 0 ? 'primary' : ''}" href="#/do/type/${P.part}~${encodeURIComponent(t.k)}~${lv}">${'⭐'.repeat(lv)} ${LV_NAMES[lv]} ${Math.min(TYPE_N, cnt[j])}문제</a>`
         : `<span class="btn sm" style="opacity:.45;cursor:default">${'⭐'.repeat(lv)} ${LV_NAMES[lv]} 준비 중</span>`).join('')}</div>
-      <details class="st-detail"><summary>📌 출제 패턴 · 접근법 · 함정 · 예시</summary>
+      <details class="st-detail"><summary>📌 개념 설명 · 출제 패턴 · 접근법 · 함정 · 예시 해석</summary>
+        ${x.c ? `<h4>📘 개념 설명</h4><p>${x.c}</p>` : ''}
         <h4>🔎 출제 패턴</h4><ul>${t.patterns.map(x => `<li>${x}</li>`).join('')}</ul>
         <h4>🧭 추천 접근법</h4><ol>${t.approach.map(x => `<li>${x}</li>`).join('')}</ol>
         <h4>⚠️ 자주 빠지는 함정</h4><ul>${t.traps.map(x => `<li>${x}</li>`).join('')}</ul>
         ${t.ex ? `<h4>✍️ 예시</h4><div class="ex-box">${t.ex}</div>` : ''}
+        ${x.ko ? `${t.ex ? '' : '<h4>✍️ 예시</h4>'}<div class="ko-box">🇰🇷 ${x.ko}</div>` : ''}
       </details></div>`;
   };
   $app().innerHTML = `

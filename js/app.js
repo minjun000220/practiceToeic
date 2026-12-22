@@ -448,6 +448,9 @@ on('/grammar', () => {
     }).join('')}</div>`;
 });
 
+/* 기본 정리 예문 (영어 · 해석 · 포인트) */
+const gramEx = x => `<h2>📝 예문으로 익히기 <span class="small muted">(해석 · 포인트)</span></h2>
+  <div class="concept"><p style="margin-top:0">${x.intro}</p><ol class="gx">${x.ex.map(e => `<li><div class="gx-en">${e[0]}</div><div class="gx-ko">${e[1]}</div><div class="gx-pt">👉 ${e[2]}</div></li>`).join('')}</ol></div>`;
 on('/grammar/:id', (idq) => {
   const [id, qs] = idq.split('?');
   const day = new URLSearchParams(qs || '').get('day');
@@ -458,6 +461,7 @@ on('/grammar/:id', (idq) => {
   $app().innerHTML = `
     ${header(`${g.icon} ${U.esc(g.title)}`, U.esc(g.summary), day ? `<a href="#/day/${day}">← Day ${day} 학습으로</a>` : `<a href="#/grammar">📖 문법 개념</a> › ${U.esc(g.title)}`)}
     <div class="concept">${g.html}</div>
+    ${(window.GRAMMAR_EX || {})[g.id] ? gramEx(GRAMMAR_EX[g.id]) : ''}
     ${g.more ? `<h2>📚 심화 정리 <span class="small muted">(세부 규칙 · 예외 · 토익 함정 · 풀이 순서 — 눌러서 펼치기)</span></h2><div class="concept more">${g.more}</div>` : ''}
     <h2>🧠 암기 카드 <span class="small muted">(뒷면을 가리고 말해보세요)</span></h2>
     <div class="card" id="memo">

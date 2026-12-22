@@ -73,7 +73,7 @@ STRATEGY.push({
       patterns: ['가정법 과거: If + 과거, would + 동사원형', '가정법 과거완료: If + had p.p., would have p.p.', '<b>If 생략 도치</b>: Had I known ~ / Should you have any questions, ~ / Were it not for ~', '부정어 도치: <b>Never / Rarely / Not only / Only after</b> + 조동사 + 주어', '보어 도치: <b>Enclosed is</b> ~ / <b>Attached are</b> ~ (주어에 수 일치)', '<b>Should you need</b> ~ = If you should need ~ (Part 5 단골)'],
       approach: ['문장 앞 Had / Should / Were 를 보면 가정법 도치 의심'],
       traps: ['Should + 주어 + 동사원형에서 동사 형태 실수', 'Attached is/are 수 일치'],
-      ex: '------- you have any questions, please contact our support team.<br>(A) If (B) <b>Should</b> (C) Unless (D) Had' },
+      ex: '------- you have any questions, please contact our support team.<br>(A) Would (B) <b>Should</b> (C) Unless (D) Had' },
     { k: 'adverb', name: '빈출 부사 (시간·빈도·강조·접속)', freq: '★★ (1~2)', what: '문맥과 짝 표현으로 고르는 부사 어휘·문법.',
       patterns: ['<b>already</b>(긍정·완료) / <b>yet</b>(부정·의문, have yet to) / <b>still</b>(여전히, 부정문 앞)', '<b>soon / shortly</b>(곧, 미래) / <b>recently / lately</b>(최근, 완료·과거) / <b>previously / formerly</b>', '<b>almost / nearly</b> + all·every·수치 / <b>approximately / roughly</b> + 숫자', '<b>only / just / even / also</b> 위치 / <b>quite / rather / so / such</b>', '<b>hardly / barely / seldom</b> (부정 의미 — not과 함께 X)', '<b>well</b>(동사 수식, well in advance) vs good(형용사)'],
       approach: ['빈칸 주변의 시제·숫자·부정어와 짝이 맞는 부사 고르기'],

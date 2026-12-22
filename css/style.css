@@ -394,3 +394,11 @@ kbd { background: var(--surface-2); border: 1px solid var(--border); border-radi
 .xp ul.xc .why { font-size: .9em; opacity: .85; }
 .ko-trans { margin-top: 8px; font-size: .92rem; background: var(--surface-2); border-radius: 8px; padding: 6px 10px; line-height: 1.6; }
 .ko-trans summary { cursor: pointer; font-weight: 700; color: var(--primary); }
+/* 문법 예문 · 공략 개념/해석 */
+.gx { padding-left: 30px; margin: 0; }
+.gx li { padding: 8px 0; border-bottom: 1px dashed var(--border); }
+.gx li:last-child { border-bottom: 0; }
+.gx-en { font-weight: 500; }
+.gx-ko { color: var(--muted, #667); font-size: .92rem; margin-top: 2px; }
+.gx-pt { font-size: .9rem; margin-top: 3px; color: var(--primary); }
+.st-detail .ko-box { background: var(--surface-2); border-left: 3px solid var(--primary); border-radius: 8px; padding: 10px 14px; font-size: .92rem; margin-top: 8px; }

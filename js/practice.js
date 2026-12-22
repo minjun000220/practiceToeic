@@ -53,6 +53,7 @@ function doPractice(kind, arg) {
 
 const srcName = src => src === 'base' ? '' : (Bank.mocks.find(m => m.id === src) || {}).title || '';
 
+const guideBox = (key, title = '📘 공략 가이드') => (window.PAGE_GUIDE || {})[key] ? `<h2>${title}</h2><div class="concept">${PAGE_GUIDE[key]}</div>` : '';
 /* ---------- Part 5 ---------- */
 on('/part5', () => {
   const total = Bank.count('p5');
@@ -66,7 +67,8 @@ on('/part5', () => {
     </div>
     <h2>문법 유형별</h2>
     <div class="grid grid-3">${GRAMMAR.map(g => { const c = Bank.count('p5', { topic: g.id }); return `<a class="tile" href="#/do/p5/${g.id}" ${c ? '' : 'style="opacity:.5"'}><div class="t-icon">${g.icon}</div><div class="t-title">${U.esc(g.title)}</div><div class="t-desc">${c}문제</div><div style="margin-top:6px">${accBadge(statOf('p5:' + g.id))}</div></a>`; }).join('')}</div>
-    <p class="small muted" style="margin-top:16px">💡 개념이 헷갈리면 <a href="#/grammar">문법 개념 학습</a>에서 먼저 정리하세요.</p>`;
+    <p class="small muted" style="margin-top:16px">💡 개념이 헷갈리면 <a href="#/grammar">문법 개념 학습</a>에서 먼저 정리하세요.</p>
+    ${guideBox('p5')}`;
   bindLevelTabs();
 });
 
@@ -77,7 +79,8 @@ on('/part6', () => {
     ${header('🧩 Part 6 · 장문 빈칸', `지문 1개당 4문제: 문법 · 어휘 · 접속부사 · 문장 삽입 · 현재 난이도 <b>${pool.length}지문 (${pool.length * 4}문제)</b>`)}
     ${levelTabs()}
     <div class="row" style="margin-bottom:14px"><a class="btn primary" href="#/do/p6/all">🎲 랜덤 3지문 풀기</a>${accBadge(statOf('p6'))}</div>
-    <div class="grid grid-2">${pool.map(p => `<a class="tile" href="#/do/p6/${p.id}"><div class="row"><span class="badge blue">${U.esc(p.ptype || '')}</span>${lvBadge(p.lv)}<span class="spacer"></span><span class="small muted">${U.esc(srcName(p.src))}</span></div><div class="t-title">${U.esc(p.title || '')}</div><div class="t-desc">${[...new Set(p.questions.map(q => q.tag.replace('Part 6 · ', '')))].join(' · ')}</div></a>`).join('') || '<div class="empty">이 난이도에는 지문이 없어요.</div>'}</div>`;
+    <div class="grid grid-2">${pool.map(p => `<a class="tile" href="#/do/p6/${p.id}"><div class="row"><span class="badge blue">${U.esc(p.ptype || '')}</span>${lvBadge(p.lv)}<span class="spacer"></span><span class="small muted">${U.esc(srcName(p.src))}</span></div><div class="t-title">${U.esc(p.title || '')}</div><div class="t-desc">${[...new Set(p.questions.map(q => q.tag.replace('Part 6 · ', '')))].join(' · ')}</div></a>`).join('') || '<div class="empty">이 난이도에는 지문이 없어요.</div>'}</div>
+    ${guideBox('p6')}`;
   bindLevelTabs();
 });
 
@@ -94,7 +97,8 @@ on('/part7', () => {
         <div class="t-title">${v.name} <span class="small muted">(${Bank.count('p7', { k })}문제)</span></div><div class="t-desc">💡 ${v.tip}</div></a>`).join('')}</div>
     <h2>지문 목록</h2>
     <div class="grid grid-3">${pool.map(p => `<a class="tile" href="#/do/p7set/${p.id}"><div class="row">${p.passages.map(ps => `<span class="badge">${U.esc(ps.type.replace('Part 7 · ', ''))}</span>`).join('')}${lvBadge(p.lv)}</div>
-      <div class="t-desc" style="margin-top:6px">${p.questions.length}문제 · ${[...new Set(p.questions.map(q => P7_TYPES[q.k].name))].join(', ')}</div>${p.src !== 'base' ? `<div class="small muted">${U.esc(srcName(p.src))}</div>` : ''}</a>`).join('')}</div>`;
+      <div class="t-desc" style="margin-top:6px">${p.questions.length}문제 · ${[...new Set(p.questions.map(q => P7_TYPES[q.k].name))].join(', ')}</div>${p.src !== 'base' ? `<div class="small muted">${U.esc(srcName(p.src))}</div>` : ''}</a>`).join('')}</div>
+    ${guideBox('p7')}`;
   bindLevelTabs();
 });
 
@@ -143,7 +147,8 @@ on('/listening', () => {
     <div class="grid grid-2">
       <a class="tile" href="#/do/lc/word"><div class="t-icon">👂</div><div class="t-title">단어 듣고 뜻 고르기 (10문제)</div><div class="t-desc">외운 단어의 발음을 귀로 확인</div><div style="margin-top:6px">${accBadge(statOf('lc:word'))}</div></a>
       <a class="tile" href="#/do/lc/dict"><div class="t-icon">✍️</div><div class="t-title">예문 받아쓰기 (5문장)</div><div class="t-desc">들리는 문장을 그대로 입력 → 틀린 단어 표시</div><div style="margin-top:6px">${accBadge(statOf('lc:dict'))}</div></a>
-    </div>`;
+    </div>
+    ${guideBox('listening', '📘 듣기 공략 가이드')}`;
   bindLevelTabs();
 });
 
@@ -169,7 +174,9 @@ on('/listening/p:part', partArg => {
       <div class="row"><span class="badge blue">${U.esc(st.ptype)}</span>${lvBadge(st.lv)}<span class="spacer"></span><span class="small muted">${U.esc(srcName(st.src))}</span></div>
       <div class="t-desc" style="margin-top:6px">Q. ${U.esc(st.preview || '')}</div></a>`).join('')}</div>`}
     <h2>공략 포인트</h2>
-    <div class="concept"><ul>${LC_TIPS[part]}</ul></div>`;
+    <div class="concept"><ul>${LC_TIPS[part]}</ul></div>
+    ${guideBox('lc' + part, '📘 상세 가이드')}
+    <p class="small muted">👉 유형별 개념 · 함정 · 예시 해석은 <a href="#/strategy/${part}">Part ${part} 유형 공략</a>에서 볼 수 있어요.</p>`;
   bindLevelTabs();
 });
 
