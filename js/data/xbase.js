@@ -11,3 +11,5 @@ var XH = window.XH || {
       return `<li class="${i === a ? 'ok' : 'no'}">${i === a ? '✅' : '❌'} <b>${XH.esc(c)}</b>${ko ? ` — ${ko}` : ''}${why ? `<br><span class="why">↳ ${why}</span>` : ''}</li>`;
     }).join('')}</ul><p><span class="xl">💡 풀이</span> ${s}</p></div>`,
 };
+/* 원본 데이터 배열에 직접 덮어쓰기: arr[i][ei] ← list[i] (함수면 (문제, 원래 보기, 정답)으로 호출). 기본 풀(GRAMMAR·P5_EXTRA·PART2 등)용 */
+XH.ov = XH.ov || ((arr, list, ci, ai, ei) => (list || []).forEach((f, i) => { const x = arr && arr[i]; if (x && f) x[ei] = typeof f === 'function' ? f(x[0], x[ci], x[ai]) : f; }));
