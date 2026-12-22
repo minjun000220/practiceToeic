@@ -8,7 +8,7 @@
 (function () {
   const SESSION_KEY = 'toeic-session-v2';               // 오프라인 실행용 마지막 로그인 정보
   const CONTENT = ['grammar', 'grammar2a', 'grammar2b', 'vocab1', 'vocab2', 'vocab3', 'vocab4', 'vocab5', 'part5a', 'part5b', 'part5c', 'part5d', 'typeq5a', 'typeq5b', 'typeq5c', 'typeq2a', 'typeq2b', 'typeq2c', 'typeq2d', 'typeq2e', 'typeq6a', 'typeq6b','typeq7a','typeq7b','typeq7c','typeq7d','typeq7e','typeq3a','typeq3b','typeq3c','typeq3d','typeq3e','typeq4a','typeq4b','typeq4c','typeq4d','typeq4e', 'xbase', 'xtq5a', 'xtq5b', 'xtq5c', 'xtq2a', 'xtq2b', 'xtq2c', 'xtq2d', 'xtq2e', 'xtq6a', 'xtq6b','xtq7a','xtq7b','xtq7c','xtq7d','xtq7e','xtq3a','xtq3b','xtq3c','xtq3d','xtq3e','xtq4a','xtq4b','xtq4c','xtq4d','xtq4e', 'part6', 'part7', 'listening', 'part1', 'strategy1', 'strategy2',
-    'mock1', 'mock2', 'mock3', 'mock4', 'mock5', 'hard1', 'hard2', 'hard3', 'xp5pos', 'xp5agree', 'xp5tense', 'xp5voice', 'xp5verbal', 'xp5participle', 'xp5pronoun', 'xp5relative', 'xp5conj', 'xp5nounclause', 'xp5compare', 'xp5subjunctive', 'xp5adverb', 'xp5prep', 'xp5coord', 'xp5det', 'xgq1', 'xgq2', 'xlsp2', 'xls34', 'xlsp6', 'xlsp7', 'xm1l', 'xm1r'];
+    'mock1', 'mock2', 'mock3', 'mock4', 'mock5', 'hard1', 'hard2', 'hard3', 'xp5pos', 'xp5agree', 'xp5tense', 'xp5voice', 'xp5verbal', 'xp5participle', 'xp5pronoun', 'xp5relative', 'xp5conj', 'xp5nounclause', 'xp5compare', 'xp5subjunctive', 'xp5adverb', 'xp5prep', 'xp5coord', 'xp5det', 'xgq1', 'xgq2', 'xlsp2', 'xls34', 'xlsp6', 'xlsp7', 'xm1l', 'xm1r', 'xm2l', 'xm2r'];
   const APP_JS = ['js/quiz.js', 'js/plan.js', 'js/bank.js', 'js/app.js', 'js/practice.js', 'js/strategy.js', 'js/vtest.js', 'js/accounts.js'];
 
   const appEl = () => document.getElementById('app');
