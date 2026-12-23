@@ -66,7 +66,8 @@ on('/part5', () => {
       <a class="tile" href="#/do/p5/vocab-words"><div class="t-icon">📒</div><div class="t-title">내 단어장 어휘 문제 15</div><div class="t-desc">외운 단어로 만든 문맥 빈칸</div></a>
     </div>
     <h2>문법 유형별</h2>
-    <div class="grid grid-3">${GRAMMAR.map(g => { const c = Bank.count('p5', { topic: g.id }); return `<a class="tile" href="#/do/p5/${g.id}" ${c ? '' : 'style="opacity:.5"'}><div class="t-icon">${g.icon}</div><div class="t-title">${U.esc(g.title)}</div><div class="t-desc">${c}문제</div><div style="margin-top:6px">${accBadge(statOf('p5:' + g.id))}</div></a>`; }).join('')}</div>
+    <div class="grid grid-3">${GRAMMAR.map(g => { const c = Bank.count('p5', { topic: g.id }); return `<a class="tile" href="#/do/p5/${g.id}" ${c ? '' : 'style="opacity:.5"'}><div class="t-icon">${g.icon}</div><div class="t-title">${U.esc(g.title)}</div><div class="t-desc">${c}문제</div><div style="margin-top:6px">${accBadge(statOf('p5:' + g.id))}</div></a>`; }).join('')}
+      ${Object.entries(P5_EXTRA_TOPICS).map(([id, name]) => { const c = Bank.count('p5', { topic: id }); return c ? `<a class="tile" href="#/do/p5/${id}"><div class="t-icon">🔁</div><div class="t-title">${U.esc(name)}</div><div class="t-desc">${c}문제 · 목적어·전치사 유무로 고르는 동사</div><div style="margin-top:6px">${accBadge(statOf('p5:' + id))}</div></a>` : ''; }).join('')}</div>
     <p class="small muted" style="margin-top:16px">💡 개념이 헷갈리면 <a href="#/grammar">문법 개념 학습</a>에서 먼저 정리하세요.</p>
     ${guideBox('p5')}`;
   bindLevelTabs();

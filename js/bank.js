@@ -12,7 +12,8 @@ const LV_GRAMMAR = {
 const LV_P6 = [1, 1, 2, 1, 2, 2, 1, 2];
 const LV_P7 = [1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 1, 2, 3, 2, 1, 3];
 const LV_P34 = [1, 1, 2, 1, 1, 2, 2, 1];
-const P5_TOPIC_NAME = id => (GRAMMAR.find(g => g.id === id) || { title: '어휘' }).title.split(' (')[0];
+const P5_EXTRA_TOPICS = { trans: '자동사 · 타동사' };
+const P5_TOPIC_NAME = id => P5_EXTRA_TOPICS[id] || (GRAMMAR.find(g => g.id === id) || { title: '어휘' }).title.split(' (')[0];
 const SPK = { M: 0, W: 1, M2: 2, W2: 3 };
 
 const P2_TYPES = ['Who 의문문', 'When 의문문', 'Where 의문문', 'Why 의문문', 'What 의문문', 'Which 의문문', 'How 의문문 (방법·의견)', 'How + 수량·기간·빈도',
